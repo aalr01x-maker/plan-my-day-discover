@@ -343,7 +343,7 @@ AI_SCHEMA = {
             "id": {"type": "string"}, "summary": {"type": "string"}, "country": {"type": "string"},
             "region": {"type": "string", "enum": geo.REGIONS},
             "significance": {"type": "string", "enum": ["major", "notable", "minor"]},
-            "worth": {"type": "integer"}, "is_update": {"type": "boolean"}, "disputed": {"type": "string"},
+            "worth": {"type": "string", "enum": [str(i) for i in range(1, 11)]}, "is_update": {"type": "boolean"}, "disputed": {"type": "string"},
             "story": {"type": "string"}, **{t: {"type": "boolean"} for t in TOPICS},
             **{t + "_why": {"type": "string"} for t in TOPICS},
         },
@@ -368,7 +368,7 @@ def _ai_enrich(events: list[dict], ai) -> None:
             arts = sorted(ev["articles"], key=lambda a: -TIER.get(a["source"], 0.5))[:4]
             snippets = " || ".join(f"[{a['source']}] {a['title']}: {a['summary'][:260]}" for a in arts)
             lines.append(f"id={ev['id']} :: {snippets}")
-        key = "news-topics5:" + common.fingerprint(*lines)  # v5: rows also carry worth (1-10)
+        key = "news-topics6:" + common.fingerprint(*lines)  # v5: rows also carry worth (1-10)
         result = ai.json_call(key, AI_SYSTEM, "\n".join(lines), AI_SCHEMA, max_tokens=8000) if ai else None
         for row in (result or {}).get("events", []):
             ev = next((e for e in batch if e["id"] == row["id"]), None)
@@ -383,8 +383,8 @@ def _worth(ev: dict) -> float:
     """0-1 newsworthiness: the AI's 1-10 worth within the story's field (owner, 10 Dec 2026), else the older
     three-level significance, else the keyword estimate."""
     row = ev.get("ai") or {}
-    if isinstance(row.get("worth"), int):
-        return max(1, min(10, row["worth"])) / 10
+    if str(row.get("worth", "")).isdigit():
+        return max(1, min(10, int(row["worth"]))) / 10
     return SIGNIFICANCE[row["significance"]] if row.get("significance") in SIGNIFICANCE else ev["keyword_severity"]
 
 
