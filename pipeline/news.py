@@ -196,7 +196,7 @@ SOFT = ("celebrity actor actress singer fashion royal wedding viral quiz recipe 
 # Opinion columns, reviews, podcasts and quizzes are not news events (topic desks carry many).
 NOT_NEWS_URL = ("/commentisfree/", "/podcasts/", "/podcast/", "/news/av/", "/sounds/")
 NOT_NEWS_TITLE = re.compile(r"(\u2013|-|:)\s*(podcast|review|quiz)\b|\breview\s*(\u2013|-|:)|\b(podcast|quiz of the week|a job that changed me|"
-                            r"my week|what i'm really thinking|opinion)\b", re.I)
+                            r"my week|what i'm really thinking|opinion|guess who|guess whose|cheek of the week|who wore it better)\b", re.I)
 
 
 def _not_news(title: str, url: str) -> bool:
