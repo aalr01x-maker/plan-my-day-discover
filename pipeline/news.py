@@ -38,6 +38,11 @@ FEEDS = [
     ("BBC News", "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", "north-america"),
     ("BBC News", "https://feeds.bbci.co.uk/news/world/australia/rss.xml", "oceania"),
     ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", None),
+    # Owner, 10 Dec 2026: the same outlets' general front pages, not only their regional/topic desks -- stories such
+    # as a sword auction or an Atlantic-current study never reached Discover through region or topic feeds.
+    ("BBC News", "https://feeds.bbci.co.uk/news/rss.xml", None),
+    ("The Guardian", "https://www.theguardian.com/world/rss", None),
+    ("The Guardian", "https://www.theguardian.com/us-news/rss", None),
     ("DW", "https://rss.dw.com/rdf/rss-en-world", None),
     ("France 24", "https://www.france24.com/en/rss", None),
     # Oceania's own public broadcasters + Guardian Australia (the global outlets cover the region thinly)
@@ -158,6 +163,13 @@ WAR_WORDS = set("war missile missiles strikes troops drone drones killed attack 
 # Tab order (owner, 3 Nov 2026): the five topics, then World, then the regions.
 TABS = list(TOPICS) + ["world"] + [r for r in geo.REGIONS if r != "world"]
 TAB_NAMES = {**geo.REGION_NAMES, **{t: v["name"] for t, v in TOPICS.items()}}
+SECTION_SEARCHES = [   # Google News honours site paths for Reuters/BBC/Guardian/Al Jazeera, not for AP
+    "site:reuters.com/world", "site:reuters.com/business", "site:reuters.com/technology", "site:reuters.com/science",
+    "site:reuters.com/sustainability", "site:reuters.com/lifestyle", "site:reuters.com/legal",
+    "site:apnews.com", "site:apnews.com -Trump -Congress -Senate -election",
+    "site:bbc.com/news", "site:theguardian.com/world", "site:theguardian.com/science",
+    "site:theguardian.com/environment", "site:aljazeera.com/news",
+]
 # Reuters and AP through Google News search feeds (title links go via Google News).
 GNEWS = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q="
 WIRE_QUERIES = {
@@ -169,7 +181,9 @@ WIRES = {"reuters.com": "Reuters", "apnews.com": "AP", "bbc.com": "BBC News", "b
          "theguardian.com": "The Guardian", "cnbc.com": "CNBC", "people.com": "People", "variety.com": "Variety",
          "hollywoodreporter.com": "The Hollywood Reporter", "deadline.com": "Deadline", "billboard.com": "Billboard",
          "pagesix.com": "Page Six", "tmz.com": "TMZ", "usmagazine.com": "Us Weekly", "ew.com": "Entertainment Weekly",
-         "eonline.com": "E! News", "etonline.com": "ET"}
+         "eonline.com": "E! News", "etonline.com": "ET",
+         "aljazeera.com": "Al Jazeera", "dw.com": "DW", "france24.com": "France 24", "abc.net.au": "ABC News (Australia)",
+         "rnz.co.nz": "RNZ"}
 TIER = {"Reuters": 1.0, "AP": 1.0, "BBC News": 0.95, "Al Jazeera": 0.85, "DW": 0.85, "France 24": 0.85, "CNBC": 0.85,
         "ABC News (Australia)": 0.9, "RNZ": 0.9, "The Guardian": 0.85, "Variety": 0.8, "The Hollywood Reporter": 0.8,
         "Deadline": 0.8, "Billboard": 0.8, "People": 0.75, "Entertainment Weekly": 0.75, "E! News": 0.7, "ET": 0.7,
@@ -210,6 +224,9 @@ def _collect() -> list[dict]:
     feeds = [(o, u, r, None) for o, u, r in FEEDS]
     feeds += [(None, GNEWS + f"(site:reuters.com OR site:apnews.com) {q} when:7d", None, None)
               for q in WIRE_QUERIES.values()]
+    # Everything the wires and broadcasters published in the last day, by section, with no keyword: a Google News
+    # search returns at most 100 items, and keyword/region searches miss stories that name no region or topic word.
+    feeds += [(None, GNEWS + f"{section} when:1d", None, None) for section in SECTION_SEARCHES]
     # the three weeks before that, one search per week, so This Month sees the whole month
     today = common.now_utc().date()
     for k in range(1, 4):
@@ -324,7 +341,10 @@ AI_SYSTEM = (
     "analysis, explainers, previews, generic interviews, newsletters and roundups, routine political statements, "
     "repetitive economic commentary, ordinary market moves, minor local administration, lifestyle filler and clickbait "
     "get 1-3 UNLESS the text reports a significant new fact; an ordinary-looking headline about a major development "
-    "still scores high and a sensational headline with little substance scores low; best: the number (1-4) of the "
+    "still scores high and a sensational headline with little substance scores low; interest: an integer 1-10, how "
+    "remarkable and broadly interesting the event is to a general reader anywhere -- unusual, rare, surprising, "
+    "unprecedented, record-breaking, extraordinary, a striking discovery or an event people everywhere would talk "
+    "about score high even when their consequences are small; routine politics, statements, market moves and procedural news score low; best: the number (1-4) of the "
     "article that most directly reports the event itself -- original reporting of what happened, not an explainer, "
     "opinion, analysis, reaction or market-move piece about it (if all are such pieces, the most informative); is_update: true if it is a new development of an ongoing story; "
     "disputed: a short note if the snippets present claims as unverified or contested, else empty string; story: a "
@@ -346,11 +366,12 @@ AI_SCHEMA = {
             "region": {"type": "string", "enum": geo.REGIONS},
             "significance": {"type": "string", "enum": ["major", "notable", "minor"]},
             "worth": {"type": "string", "enum": [str(i) for i in range(1, 11)]},
+            "interest": {"type": "string", "enum": [str(i) for i in range(1, 11)]},
             "best": {"type": "string", "enum": ["1", "2", "3", "4"]}, "is_update": {"type": "boolean"}, "disputed": {"type": "string"},
             "story": {"type": "string"}, **{t: {"type": "boolean"} for t in TOPICS},
             **{t + "_why": {"type": "string"} for t in TOPICS},
         },
-        "required": ["id", "summary", "country", "region", "significance", "worth", "best", "is_update", "disputed", "story", *TOPICS,
+        "required": ["id", "summary", "country", "region", "significance", "worth", "interest", "best", "is_update", "disputed", "story", *TOPICS,
                      *(t + "_why" for t in TOPICS)],
         "additionalProperties": False,
     }}},
@@ -364,24 +385,49 @@ def _ai_enrich(events: list[dict], ai) -> None:
     todo = [ev for ev in events if ev.get("candidate") and not ev.get("ai") and not ev.get("ai_tried")]
     for ev in todo:
         ev["ai_tried"] = True
-    for i in range(0, len(todo), 10):
-        batch = todo[i : i + 10]
-        lines = []
-        for ev in batch:
-            arts = sorted(ev["articles"], key=lambda a: -TIER.get(a["source"], 0.5))[:4]
-            ev["ai_arts"] = arts
-            snippets = " || ".join(f"({n}) [{a['source']}] {a['title']}: {a['summary'][:260]}" for n, a in enumerate(arts, 1))
-            lines.append(f"id={ev['id']} :: {snippets}")
-        key = "news-topics7:" + common.fingerprint(*lines)  # v7: rows carry worth (1-10) and the best reporting article
-        result = ai.json_call(key, AI_SYSTEM, "\n".join(lines), AI_SCHEMA, max_tokens=8000) if ai else None
+    # One cache entry per story (owner, 10 Dec 2026): the same story is judged once, however batches are formed.
+    def line_of(ev: dict) -> str:
+        arts = sorted(ev["articles"], key=lambda a: -TIER.get(a["source"], 0.5))[:4]
+        ev["ai_arts"] = arts
+        snippets = " || ".join(f"({n}) [{a['source']}] {a['title']}: {a['summary'][:260]}" for n, a in enumerate(arts, 1))
+        return f"id={ev['id']} :: {snippets}"
+    cache = getattr(ai, "cache", None) if ai else None
+    rows_by_ev: dict[str, dict] = {}
+    fresh = []
+    for ev in todo:
+        ev["ai_line"] = line_of(ev)
+        ev["ai_key"] = "news-ev8:" + common.fingerprint(ev["ai_line"])   # v8: worth + interest + best article
+        hit = cache.get(ev["ai_key"]) if isinstance(cache, dict) else None
+        if hit:
+            rows_by_ev[ev["id"]] = hit
+        else:
+            fresh.append(ev)
+    batches = [fresh[i : i + 10] for i in range(0, len(fresh), 10)]
+
+    def judge(batch: list) -> tuple[list, dict | None]:
+        lines = [ev["ai_line"] for ev in batch]
+        key = "news-topics8:" + common.fingerprint(*lines)
+        return batch, (ai.json_call(key, AI_SYSTEM, "\n".join(lines), AI_SCHEMA, max_tokens=8000) if ai else None)
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=6) as pool:   # every 7-day story is judged now; parallel keeps runs short
+        results = list(pool.map(judge, batches))
+    for batch, result in results:
         for row in (result or {}).get("events", []):
             ev = next((e for e in batch if e["id"] == row["id"]), None)
             if ev:
-                ev["ai"] = row
-                # the headline shown is the article the AI judged to report the event itself (owner, 10 Dec 2026)
-                best = int(row["best"]) - 1 if str(row.get("best", "")).isdigit() else -1
-                if 0 <= best < len(ev.get("ai_arts", [])):
-                    ev["lead"] = ev["ai_arts"][best]
+                rows_by_ev[ev["id"]] = row
+                if isinstance(cache, dict):
+                    cache[ev["ai_key"]] = row
+    for ev in todo:
+        row = rows_by_ev.get(ev["id"])
+        if not row:
+            continue
+        ev["ai"] = row
+        # the headline shown is the article the AI judged to report the event itself (owner, 10 Dec 2026)
+        best = int(row["best"]) - 1 if str(row.get("best", "")).isdigit() else -1
+        if 0 <= best < len(ev.get("ai_arts", [])):
+            ev["lead"] = ev["ai_arts"][best]
 
 
 ARCHIVE = common.STATE / "news_archive.json"
@@ -392,7 +438,13 @@ def _worth(ev: dict) -> float:
     three-level significance, else the keyword estimate."""
     row = ev.get("ai") or {}
     if str(row.get("worth", "")).isdigit():
-        return max(1, min(10, int(row["worth"]))) / 10
+        worth = max(1, min(10, int(row["worth"])))
+        # significance and remarkability together (owner, 10 Dec 2026): a remarkable story with modest consequences
+        # and a consequential one with little general interest both rank well; routine news scores low on both.
+        if str(row.get("interest", "")).isdigit():
+            interest = max(1, min(10, int(row["interest"])))
+            return round(0.6 * worth + 0.4 * interest + 0.15 * max(0, interest - worth), 2) / 10
+        return worth / 10
     return SIGNIFICANCE[row["significance"]] if row.get("significance") in SIGNIFICANCE else ev["keyword_severity"]
 
 
@@ -472,6 +524,12 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
             # decides each story's categories itself -- keywords only widen the net, they never decide.
             for ev in pool[:40 if tab == "world" else 60 if tab == CELEB_TAB else 30 if tab in TOPICS else 15]:   # trade feeds are mostly industry news the AI rejects
                 ev["candidate"] = True
+    # Owner, 10 Dec 2026: keywords no longer decide what the AI never sees. Every story of the last 7 days is judged
+    # (answers are cached per story, so each costs once): an exceptional story with plain wording ranked 169th on
+    # keywords and was dropped before any judgement.
+    for ev in events:
+        if common.within(ev["latest"], 168, now):
+            ev["candidate"] = True
     _ai_enrich(events, ai)
 
     videos = []
@@ -619,7 +677,10 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
         "choose the 3 most worth knowing. Judge the substance of the actual event: major or consequential, "
         "significant in its field, unusual, unprecedented, groundbreaking, record-breaking or historically noteworthy, "
         "important discoveries, breakthroughs and achievements, and broad public interest. Balance significance with "
-        "remarkability; do not over-favour niche subjects, sensational incidents or any one type of news. Rank down "
+        "remarkability; do not over-favour niche subjects, sensational incidents or any one type of news -- a general "
+        "section should read as a balanced mix (conflicts and politics, but also science, technology, health, nature "
+        "and environment, crime, culture and remarkable human stories) whenever such stories are among the candidates, "
+        "not mostly government and economy. Rank down "
         "routine political statements, repetitive economic commentary, minor local administration, generic interviews, "
         "speculative opinion, analysis and explainers, ordinary market moves, newsletters and roundups, previews, "
         "lifestyle filler and clickbait, unless they report a significant new development. How many outlets carried a "

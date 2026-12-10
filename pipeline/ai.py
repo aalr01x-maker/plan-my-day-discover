@@ -22,6 +22,7 @@ PRICE_OUT = 0.50 / 1_000_000
 MONTHLY_CAP_USD = 15.0
 LEDGER = common.STATE / "ai_usage.json"
 CACHE = common.STATE / "ai_cache.json"
+_LOCK = __import__("threading").Lock()
 
 
 class Budget:
@@ -102,7 +103,8 @@ class AI:
         except anthropic.APIConnectionError as exc:
             common.log(f"AI: connection error ({exc}); skipping this batch")
             return None
-        self.budget.record(response.usage)
+        with _LOCK:   # batches run in parallel threads
+            self.budget.record(response.usage)
         if response.stop_reason != "end_turn":
             common.log(f"AI: stopped with {response.stop_reason} ({key.split(':')[0]}); result discarded")
             return None
@@ -117,8 +119,8 @@ class AI:
 
     def save(self) -> None:
         # keep the cache bounded (most recent entries win; dicts keep insertion order)
-        if len(self.cache) > 4000:
-            self.cache = dict(list(self.cache.items())[-4000:])
+        if len(self.cache) > 15000:
+            self.cache = dict(list(self.cache.items())[-15000:])
         common.save_json(CACHE, self.cache)
 
     def status(self) -> dict:
