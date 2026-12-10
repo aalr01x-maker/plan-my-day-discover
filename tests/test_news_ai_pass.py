@@ -91,3 +91,24 @@ class WorthRanking(unittest.TestCase):
     def test_old_rows_without_worth_still_rank(self):
         ev = {"ai": {"significance": "major"}, "keyword_severity": 0.0}
         self.assertEqual(news._worth(ev), 1.0)
+
+
+class EditorOneStoryPerEvent(unittest.TestCase):
+    """Owner, 10 Dec 2026: an event and its reactions/explainers take one place in a Top 12."""
+
+    def test_same_event_label_keeps_only_the_first_pick(self):
+        class Editor:
+            available = True
+            def json_call(self, key, system, user, schema, max_tokens=4000):
+                if key.startswith("news-today2"):
+                    return {"picks": [{"id": "0", "event": "fed rate decision"}, {"id": "1", "event": "Fed rate decision"},
+                                      {"id": "2", "event": "skin map"}]}
+                return FakeAI().json_call(key, system, user, schema, max_tokens)
+        original = news._collect
+        news._collect = lambda: articles(40)
+        try:
+            out = news.build(ai=Editor())
+        finally:
+            news._collect = original
+        today = out["regions"]["science"]["today"]
+        self.assertEqual(len({c["id"] for c in today}), len(today))
