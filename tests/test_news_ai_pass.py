@@ -17,7 +17,7 @@ class FakeAI:
         self.sent = 0
 
     def json_call(self, key, system, user, schema, max_tokens=4000):
-        if key.startswith("news-month"):
+        if key.startswith(("news-month", "news-today", "news-week")):
             return None
         rows = []
         for line in user.splitlines():
@@ -69,3 +69,25 @@ class AiPass(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorthRanking(unittest.TestCase):
+    """Owner, 10 Dec 2026: what a story is outweighs how many outlets carried it."""
+
+    def parts(self, worth, outlets):
+        now = common.now_utc()
+        ev = {"ai": {"worth": worth, "significance": "minor"}, "keyword_severity": 0.0,
+              "outlets": [f"Outlet{i}" for i in range(outlets)], "latest": now,
+              "articles": [{"published": now}]}
+        return news._parts(ev)
+
+    def test_exceptional_single_outlet_beats_routine_widely_carried(self):
+        now = common.now_utc()
+        for window in (24, 168, 720):
+            exceptional = news._score_parts(self.parts(9, 1), now, window)
+            routine = news._score_parts(self.parts(4, 6), now, window)
+            self.assertGreater(exceptional, routine, window)
+
+    def test_old_rows_without_worth_still_rank(self):
+        ev = {"ai": {"significance": "major"}, "keyword_severity": 0.0}
+        self.assertEqual(news._worth(ev), 1.0)

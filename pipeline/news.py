@@ -316,10 +316,19 @@ AI_SYSTEM = (
     "the region (one of world, asia, africa, north-america, south-america, middle-east, europe, oceania -- 'world' "
     "only for genuinely global events); significance: 'major' (large loss of life, war, disaster, national leadership "
     "change, global economic or diplomatic impact), 'notable' (important national/regional development), or 'minor' "
-    "(local, human-interest, entertainment, sport); is_update: true if it is a new development of an ongoing story; "
+    "(local, human-interest, entertainment, sport); worth: an integer 1-10, how worth knowing this story is WITHIN ITS OWN "
+    "FIELD, judged on the substance of the event, not on how it is written or how often it is published: 9-10 historic, "
+    "unprecedented, record-breaking or with major consequences (a breakthrough discovery, a landmark ruling or deal, a "
+    "major disaster or death of a giant in the field); 7-8 clearly significant, remarkable or broadly interesting "
+    "developments; 5-6 solid news of real interest; 3-4 routine or minor developments; 1-2 filler. Opinion columns, "
+    "analysis, explainers, previews, generic interviews, newsletters and roundups, routine political statements, "
+    "repetitive economic commentary, ordinary market moves, minor local administration, lifestyle filler and clickbait "
+    "get 1-3 UNLESS the text reports a significant new fact; an ordinary-looking headline about a major development "
+    "still scores high and a sensational headline with little substance scores low; is_update: true if it is a new development of an ongoing story; "
     "disputed: a short note if the snippets present claims as unverified or contested, else empty string; story: a "
     "3-6 word lowercase label of the underlying story, IDENTICAL for events in this batch that are the same story "
-    "(e.g. 'spain train crash minister'); and one true/false per news category -- judge from what the story is "
+    "(e.g. 'spain train crash minister'); reactions, market responses, previews and commentary about one event share "
+    "that event's label (e.g. every story about one central bank decision gets 'fed rate decision december'); and one true/false per news category -- judge from what the story is "
     "mainly about, not from keywords; a story can belong to several categories or none; true only if " +
     "; ".join(f"{t}: {v['ai']}" for t, v in TOPICS.items()) + ". For every category you mark true, <category>_why: "
     "if a reader could wonder why the story is in that category (the link is indirect, e.g. a company's earnings "
@@ -334,11 +343,11 @@ AI_SCHEMA = {
             "id": {"type": "string"}, "summary": {"type": "string"}, "country": {"type": "string"},
             "region": {"type": "string", "enum": geo.REGIONS},
             "significance": {"type": "string", "enum": ["major", "notable", "minor"]},
-            "is_update": {"type": "boolean"}, "disputed": {"type": "string"},
+            "worth": {"type": "integer"}, "is_update": {"type": "boolean"}, "disputed": {"type": "string"},
             "story": {"type": "string"}, **{t: {"type": "boolean"} for t in TOPICS},
             **{t + "_why": {"type": "string"} for t in TOPICS},
         },
-        "required": ["id", "summary", "country", "region", "significance", "is_update", "disputed", "story", *TOPICS,
+        "required": ["id", "summary", "country", "region", "significance", "worth", "is_update", "disputed", "story", *TOPICS,
                      *(t + "_why" for t in TOPICS)],
         "additionalProperties": False,
     }}},
@@ -359,7 +368,7 @@ def _ai_enrich(events: list[dict], ai) -> None:
             arts = sorted(ev["articles"], key=lambda a: -TIER.get(a["source"], 0.5))[:4]
             snippets = " || ".join(f"[{a['source']}] {a['title']}: {a['summary'][:260]}" for a in arts)
             lines.append(f"id={ev['id']} :: {snippets}")
-        key = "news-topics4:" + common.fingerprint(*lines)  # new key: rows carry every topic + <topic>_why notes
+        key = "news-topics5:" + common.fingerprint(*lines)  # v5: rows also carry worth (1-10)
         result = ai.json_call(key, AI_SYSTEM, "\n".join(lines), AI_SCHEMA, max_tokens=8000) if ai else None
         for row in (result or {}).get("events", []):
             ev = next((e for e in batch if e["id"] == row["id"]), None)
@@ -370,10 +379,19 @@ def _ai_enrich(events: list[dict], ai) -> None:
 ARCHIVE = common.STATE / "news_archive.json"
 
 
+def _worth(ev: dict) -> float:
+    """0-1 newsworthiness: the AI's 1-10 worth within the story's field (owner, 10 Dec 2026), else the older
+    three-level significance, else the keyword estimate."""
+    row = ev.get("ai") or {}
+    if isinstance(row.get("worth"), int):
+        return max(1, min(10, row["worth"])) / 10
+    return SIGNIFICANCE[row["significance"]] if row.get("significance") in SIGNIFICANCE else ev["keyword_severity"]
+
+
 def _parts(ev: dict) -> dict:
     """What a score is made of, kept so archived stories can be re-scored later."""
     return {"outlets": len(set(ev["outlets"]) - CELEB_OUTLETS) or len(ev["outlets"]), "outlets_all": len(ev["outlets"]),
-            "sig": SIGNIFICANCE[ev["ai"]["significance"]] if ev.get("ai") else ev["keyword_severity"],
+            "sig": _worth(ev),
             "latest": common.iso(ev["latest"]), "tier": max(TIER.get(s, 0.5) for s in ev["outlets"]),
             "days": len({a["published"].date() for a in ev["articles"]})}
 
@@ -385,13 +403,15 @@ def _score_parts(parts: dict, now, window_hours: float, tab: str | None = None) 
     recency = max(0.0, 1 - age_h / window_hours)
     # how many days the story stayed in the news: a week or month list favours lasting stories
     persistence = min(1.0, (parts.get("days", 1) - 1) / (3 if window_hours <= 168 else 7))
+    # Owner, 10 Dec 2026: what the story IS outweighs how many outlets carried it -- an exceptional story from one
+    # reputable outlet can outrank a routine one carried everywhere. Corroboration and source tier stay as safeguards.
     if window_hours > 24 * 14:
-        return round(0.30 * corroboration + 0.30 * parts["sig"] + 0.20 * persistence + 0.05 * recency
+        return round(0.15 * corroboration + 0.45 * parts["sig"] + 0.20 * persistence + 0.05 * recency
                      + 0.15 * parts["tier"], 4)
     if window_hours > 24:
-        return round(0.30 * corroboration + 0.25 * parts["sig"] + 0.15 * persistence + 0.15 * recency
+        return round(0.15 * corroboration + 0.45 * parts["sig"] + 0.15 * persistence + 0.10 * recency
                      + 0.15 * parts["tier"], 4)
-    return round(0.35 * corroboration + 0.30 * parts["sig"] + 0.20 * recency + 0.15 * parts["tier"], 4)
+    return round(0.15 * corroboration + 0.50 * parts["sig"] + 0.20 * recency + 0.15 * parts["tier"], 4)
 
 
 def _score(ev: dict, now, window_hours: float, tab: str | None = None) -> float:
@@ -538,6 +558,15 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
                 found += top3(pool, n)
                 if window == 168:   # Today's quiet-day filler: newest of the week
                     found += sorted(pool, key=lambda e: e["latest"], reverse=True)[:n]
+            # A topic tab the AI left short (it rejected most of the first candidates): the next best stories
+            # that may belong to the topic go to the AI too, so the tab fills when the news is there (owner,
+            # 10 Dec 2026: Science showed 7 of 12 while more science stories sat unjudged).
+            if tab in TOPICS:
+                week = [ev for ev in events if common.within(ev["latest"], 168, now)]
+                if sum(1 for ev in week if in_tab(ev, tab) and ev.get("ai")) < size(tab):
+                    more = [ev for ev in week if not ev.get("ai") and not ev.get("ai_tried") and _maybe_topic(ev, tab)]
+                    more.sort(key=lambda e: _score(e, now, 168, tab), reverse=True)
+                    found += more[:20]
         return [ev for ev in found if not ev.get("ai") and not ev.get("ai_tried")]
 
     while ai and ai.available:
@@ -575,17 +604,50 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
                 return True
         return False
 
+    # Owner, 10 Dec 2026: one editor for Today, This Week and This Month. It sees the strongest candidates (already
+    # one per story by labels and wording) and picks the 3 most worth knowing, each a distinct development.
     MONTH_SYSTEM = (
-        "You are a news editor. From the numbered stories below (all from the last 30 days, for the section named), "
-        "choose the 3 most significant: lasting impact, scale (lives, countries, economies affected), and importance "
-        "beyond the day. Prefer reported events (disasters, conflicts, elections, deaths, major decisions) over opinion, "
-        "analysis or commentary pieces, and over routine forecasts, previews or minor incidents. The 3 picks must be "
-        "3 different stories, not two developments of the same story. For a topic section (Business, Tech, "
+        "You are a news editor. From the numbered stories below (all from {period}, for the section named), "
+        "choose the 3 most worth knowing. Judge the substance of the actual event: major or consequential, "
+        "significant in its field, unusual, unprecedented, groundbreaking, record-breaking or historically noteworthy, "
+        "important discoveries, breakthroughs and achievements, and broad public interest. Balance significance with "
+        "remarkability; do not over-favour niche subjects, sensational incidents or any one type of news. Rank down "
+        "routine political statements, repetitive economic commentary, minor local administration, generic interviews, "
+        "speculative opinion, analysis and explainers, ordinary market moves, newsletters and roundups, previews, "
+        "lifestyle filler and clickbait, unless they report a significant new development. How many outlets carried a "
+        "story is a sign of verification, not of importance: an exceptional story from one reputable outlet can beat a "
+        "routine story carried everywhere. The 3 picks must be "
+        "3 different stories, not two developments of the same story: an event, the reactions to it, market responses "
+        "and commentary about it are ONE story -- pick the single most informative item that reports the event itself. "
+        "Related stories may both be picked only when each is a materially different, independently noteworthy "
+        "development. For a topic section (Business, Tech, "
         "Celebrities & Entertainment, Science, Health or Climate & Weather) only choose stories that are mainly about that topic, and judge significance "
         "within the topic. Use only the given text. "
         "Return the ids of your 3 picks, most significant first.")
     MONTH_SCHEMA = {"type": "object", "properties": {"picks": {"type": "array", "items": {"type": "string"}}},
                     "required": ["picks"], "additionalProperties": False}
+
+    def edit(region: str, picked: list, n: int, period: str, prefix: str) -> list:
+        """The AI editor's n picks from the strongest candidates, most worth knowing first; unchanged without AI."""
+        if len(picked) <= n or not (ai and ai.available):
+            return picked[:n]
+        def text(item):
+            if "parts" in item:
+                return f"{item['card']['headline']}: {(item['card'].get('summary') or '')[:220]}"
+            outlets = len(item["outlets"])
+            return (f"{item['lead']['title']} ({outlets} outlet{'s' if outlets != 1 else ''}): "
+                    f"{((item.get('ai') or {}).get('summary') or item['lead']['summary'] or '')[:220]}")
+        ids = [str(i) for i in range(len(picked))]
+        listing = "\n".join(f"id={i} :: {text(it)}" for i, it in zip(ids, picked))
+        res = ai.json_call(prefix + common.fingerprint(region, listing, str(n)), MONTH_SYSTEM.replace("{period}", period)
+                           .replace("the 3 most", f"the {n} most")
+                           .replace("The 3 picks must be 3 different", f"The {n} picks must be {n} different")
+                           .replace("ids of your 3 picks", f"ids of your {n} picks"),
+                           f"Section: {TAB_NAMES[region]}\n{listing}", MONTH_SCHEMA, max_tokens=1500)
+        chosen = [int(i) for i in (res or {}).get("picks", []) if i in ids]
+        chosen = list(dict.fromkeys(chosen))[:n]
+        picked = [picked[i] for i in chosen] + [x for i, x in enumerate(picked) if i not in chosen]
+        return picked[:n]
 
     def month_top3(region: str) -> list[dict]:
         n = size(region)
@@ -607,21 +669,7 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
             picked.append(item)
             if len(picked) == limit:
                 break
-        if len(picked) > n:
-            def text(item):
-                if "parts" in item:
-                    return f"{item['card']['headline']}: {(item['card'].get('summary') or '')[:220]}"
-                return f"{item['lead']['title']}: {((item.get('ai') or {}).get('summary') or item['lead']['summary'] or '')[:220]}"
-            ids = [str(i) for i in range(len(picked))]
-            listing = "\n".join(f"id={i} :: {text(it)}" for i, it in zip(ids, picked))
-            res = ai.json_call("news-month:" + common.fingerprint(region, listing, str(n)), MONTH_SYSTEM.replace("the 3 most", f"the {n} most")
-                               .replace("The 3 picks must be 3 different", f"The {n} picks must be {n} different")
-                               .replace("ids of your 3 picks", f"ids of your {n} picks"),
-                               f"Section: {TAB_NAMES[region]}\n{listing}", MONTH_SCHEMA, max_tokens=1500)
-            chosen = [int(i) for i in (res or {}).get("picks", []) if i in ids]
-            chosen = list(dict.fromkeys(chosen))[:n]
-            picked = [picked[i] for i in chosen] + [x for i, x in enumerate(picked) if i not in chosen]
-            picked = picked[:n]
+        picked = edit(region, picked, n, "the last 30 days", "news-month:")
         out = []
         for item in picked:
             if "parts" in item:
@@ -644,7 +692,9 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
                     pool.append(ev)
             pool.sort(key=lambda e: _score(e, now, window, region), reverse=True)
             n = size(region)
-            picked = top3(pool, n)
+            # the strongest distinct candidates go to the editor, which picks the n most worth knowing
+            picked = edit(region, top3(pool, 25 + 2 * n if ai and ai.available else n), n,
+                          "the last 24 hours" if label == "today" else "the last 7 days", f"news-{label}:")
             if label == "today" and len(picked) < n:
                 # a quiet day for this region: fill Today with its most recent stories (dated on the card)
                 older = sorted((ev for ev in events if in_tab(ev, region) and ev not in picked
