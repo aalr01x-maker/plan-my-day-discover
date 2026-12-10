@@ -443,7 +443,9 @@ def _worth(ev: dict) -> float:
         # and a consequential one with little general interest both rank well; routine news scores low on both.
         if str(row.get("interest", "")).isdigit():
             interest = max(1, min(10, int(row["interest"])))
-            return round(0.6 * worth + 0.4 * interest + 0.15 * max(0, interest - worth), 2) / 10
+            # whichever is stronger leads: a remarkable story is not held back by modest consequences, nor a
+            # consequential one by little novelty; routine news is low on both and stays low
+            return round(0.7 * max(worth, interest) + 0.3 * min(worth, interest), 2) / 10
         return worth / 10
     return SIGNIFICANCE[row["significance"]] if row.get("significance") in SIGNIFICANCE else ev["keyword_severity"]
 
@@ -717,9 +719,10 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
             if "parts" in item:
                 return f"{item['card']['headline']}: {(item['card'].get('summary') or '')[:220]}"
             outlets = len(item["outlets"])
-            worth = (item.get("ai") or {}).get("worth")
+            row = item.get("ai") or {}
+            worth, interest = row.get("worth"), row.get("interest")
             return (f"{item['lead']['title']} ({outlets} outlet{'s' if outlets != 1 else ''}"
-                    f"{f', worth {worth}/10' if worth else ''}): "
+                    f"{f', significance {worth}/10' if worth else ''}{f', remarkability {interest}/10' if interest else ''}): "
                     f"{((item.get('ai') or {}).get('summary') or item['lead']['summary'] or '')[:220]}")
         ids = [str(i) for i in range(len(picked))]
         listing = "\n".join(f"id={i} :: {text(it)}" for i, it in zip(ids, picked))
@@ -747,7 +750,7 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
         head = picked[:n + 8]
         listing = "\n".join(f"id={i} :: {text(it)}" for i, it in enumerate(head))
         res = ai.json_call(prefix.rstrip(":") + "-dup:" + common.fingerprint(region, listing), DUP_SYSTEM,
-                           f"Section: {TAB_NAMES[region]}\n{listing}", DUP_SCHEMA, max_tokens=600)
+                           f"Section: {TAB_NAMES[region]}\n{listing}", DUP_SCHEMA, max_tokens=2000)
         drop = {int(i) for i in (res or {}).get("same_event_as_earlier", []) if str(i).isdigit() and 0 < int(i) < len(head)}
         picked = [x for i, x in enumerate(head) if i not in drop] + picked[n + 8:]
         return picked[:n]
