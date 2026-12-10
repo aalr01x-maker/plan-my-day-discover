@@ -1,4 +1,4 @@
-"""Optimal News: Top 12 on every tab -- seven topics (Business, Tech, Entertainment, Celebrities, Science, Health, Climate & Weather), World and seven regions; Today (24 h), This Week (7 days) and
+"""Optimal News: Top 12 on every tab -- six topics (Business, Tech, Celebrities & Entertainment, Science, Health, Climate & Weather), World and seven regions; Today (24 h), This Week (7 days) and
 This Month (30 days). The month view also draws on every earlier daily ranking (saved in state),
 so stories that dominated two weeks ago still count after their articles drop out of the feeds.
 
@@ -77,36 +77,37 @@ TOPICS = {
         "ai": "the story is mainly about technology in any form (tech companies, products, AI, software, the "
               "internet, cybersecurity, platforms and more)",
     },
+    # Owner, 10 Dec 2026: Celebrities and Entertainment are ONE tab, "Celebrities & Entertainment", filled
+    # like Google News' Entertainment section: film, TV, music, streaming and awards PLUS celebrity life news.
+    # The old Celebrities tab only took stories where a person was the story and the trade feeds are mostly
+    # industry news, so it showed 1 story a day. Celebrity and gossip outlets count ONLY here (CELEB_OUTLETS).
     "entertainment": {
-        "name": "Entertainment",
+        "name": "Celebrities & Entertainment",
         "feeds": [("BBC News", "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"),
                   ("DW", "https://rss.dw.com/rdf/rss-en-cul"),
-                  ("The Guardian", "https://www.theguardian.com/culture/rss")],
-        "query": "(film OR movie OR music OR celebrity OR television OR streaming OR \"box office\")",
-        "words": "film films movie movies actor actress director music singer album song songs band concert tour "
-                 "celebrity hollywood oscar oscars grammy grammys emmy emmys television tv series netflix disney "
-                 "streaming box office festival award awards star rapper comedian theatre broadway musician",
-        "ai": "the story is mainly about entertainment or culture in any form (film, TV, music, celebrities, "
-              "streaming, the arts, awards and more)",
-    },
-    # Owner, 4 Nov 2026: right after Entertainment. The trade press and People carry this beat; the
-    # wires barely do, so those outlets count ONLY here (see CELEB_OUTLETS).
-    "celebrities": {
-        "name": "Celebrities",
-        "feeds": [("Variety", "https://variety.com/feed/"),
+                  ("The Guardian", "https://www.theguardian.com/culture/rss"),
+                  ("Variety", "https://variety.com/feed/"),
                   ("The Hollywood Reporter", "https://www.hollywoodreporter.com/feed/"),
                   ("Deadline", "https://deadline.com/feed/"),
-                  ("Billboard", "https://www.billboard.com/feed/")],
+                  ("Billboard", "https://www.billboard.com/feed/"),
+                  ("Page Six", "https://pagesix.com/feed/"),
+                  ("TMZ", "https://www.tmz.com/rss.xml"),
+                  ("Us Weekly", "https://www.usmagazine.com/feed/")],
         "sites": "(site:people.com OR site:variety.com OR site:hollywoodreporter.com OR site:deadline.com "
-                 "OR site:billboard.com OR site:apnews.com OR site:bbc.com OR site:theguardian.com)",
-        "query": "(celebrity OR actor OR actress OR singer OR rapper OR \"reality star\" OR divorce OR engaged OR dies)",
-        "words": "celebrity celebrities actor actress singer rapper comedian supermodel popstar hollywood divorce "
-                 "engaged engagement pregnant dating rehab kardashian paparazzi",
-        "ai": "the story is mainly about a famous person from entertainment or popular culture (actors, singers, "
-              "rappers, TV personalities, models, influencers): their life, relationships, health, death, legal "
-              "trouble, public statements or career moves (film or TV releases, box office, deals, casting notices and "
-              "industry business are false unless the person is the story; politicians, business leaders and athletes "
-              "are false)",
+                 "OR site:billboard.com OR site:ew.com OR site:eonline.com OR site:etonline.com OR site:pagesix.com "
+                 "OR site:tmz.com OR site:usmagazine.com OR site:apnews.com OR site:bbc.com OR site:theguardian.com)",
+        "query": "(celebrity OR actor OR actress OR singer OR rapper OR film OR movie OR music OR television OR "
+                 "streaming OR \"box office\" OR \"reality star\")",
+        "words": "film films movie movies actor actress director music singer album song songs band concert tour "
+                 "celebrity celebrities hollywood oscar oscars grammy grammys emmy emmys television tv series netflix "
+                 "disney streaming box office festival award awards star stars rapper comedian theatre broadway musician "
+                 "supermodel popstar divorce engaged engagement pregnant dating rehab kardashian paparazzi "
+                 "influencer reality trailer premiere",
+        "ai": "the story is mainly about entertainment, pop culture or a celebrity: film, TV, music, streaming, "
+              "the arts, awards, box office, releases and casting, or a famous person from entertainment or popular "
+              "culture (actors, singers, rappers, TV personalities, models, influencers) and their life, "
+              "relationships, health, death, legal trouble, public statements or career (politicians, business "
+              "leaders and athletes are false unless the story is about their entertainment or celebrity side)",
     },
     "science": {
         "name": "Science",
@@ -147,9 +148,10 @@ TOPICS["climate"] = {
     "ai": "the main subject is weather or climate: major weather events, hurricanes, floods, earthquakes and other "
           "natural disasters, climate change, environmental developments or climate policy",
 }
-# Celebrity outlets count only in the Celebrities tab: every other tab ranks as if they did not exist.
-CELEB_TAB = "celebrities"
-CELEB_OUTLETS = {"Variety", "The Hollywood Reporter", "Deadline", "Billboard", "People"}
+# Celebrity outlets count only in the Celebrities & Entertainment tab: every other tab ranks as if they did not exist.
+CELEB_TAB = "entertainment"
+CELEB_OUTLETS = {"Variety", "The Hollywood Reporter", "Deadline", "Billboard", "People", "Page Six", "TMZ",
+                 "Us Weekly", "Entertainment Weekly", "E! News", "ET"}
 TOPIC_WORDS = {t: set(v["words"].split()) for t, v in TOPICS.items()}
 TOPIC_SITES = "(site:reuters.com OR site:apnews.com OR site:bbc.com OR site:theguardian.com OR site:cnbc.com)"
 WAR_WORDS = set("war missile missiles strikes troops drone drones killed attack military army".split())
@@ -165,10 +167,13 @@ WIRE_QUERIES = {
 }
 WIRES = {"reuters.com": "Reuters", "apnews.com": "AP", "bbc.com": "BBC News", "bbc.co.uk": "BBC News",
          "theguardian.com": "The Guardian", "cnbc.com": "CNBC", "people.com": "People", "variety.com": "Variety",
-         "hollywoodreporter.com": "The Hollywood Reporter", "deadline.com": "Deadline", "billboard.com": "Billboard"}
+         "hollywoodreporter.com": "The Hollywood Reporter", "deadline.com": "Deadline", "billboard.com": "Billboard",
+         "pagesix.com": "Page Six", "tmz.com": "TMZ", "usmagazine.com": "Us Weekly", "ew.com": "Entertainment Weekly",
+         "eonline.com": "E! News", "etonline.com": "ET"}
 TIER = {"Reuters": 1.0, "AP": 1.0, "BBC News": 0.95, "Al Jazeera": 0.85, "DW": 0.85, "France 24": 0.85, "CNBC": 0.85,
         "ABC News (Australia)": 0.9, "RNZ": 0.9, "The Guardian": 0.85, "Variety": 0.8, "The Hollywood Reporter": 0.8,
-        "Deadline": 0.8, "Billboard": 0.8, "People": 0.75}
+        "Deadline": 0.8, "Billboard": 0.8, "People": 0.75, "Entertainment Weekly": 0.75, "E! News": 0.7, "ET": 0.7,
+        "Us Weekly": 0.7, "Page Six": 0.65, "TMZ": 0.65}
 
 # Official news channels for report videos (matched from their latest uploads).
 NEWS_CHANNELS = {
@@ -548,6 +553,9 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
     archive = {k: v for k, v in common.load_json(ARCHIVE, {}).items()
                if common.within(common.parse_time(v["parts"]["latest"]), 30 * 24, now)
                and v["card"].get("summary_by") == "ai"}
+    for v in archive.values():   # the old Celebrities tab's month stories now belong to Celebrities & Entertainment
+        if "celebrities" in v.get("tabs", []):
+            v["tabs"] = sorted((set(v["tabs"]) - {"celebrities"}) | {"entertainment"})
     live_ids = {ev["id"] for ev in events}
 
     def same_as_archived(entry: dict, picked: list) -> bool:
@@ -573,7 +581,7 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
         "beyond the day. Prefer reported events (disasters, conflicts, elections, deaths, major decisions) over opinion, "
         "analysis or commentary pieces, and over routine forecasts, previews or minor incidents. The 3 picks must be "
         "3 different stories, not two developments of the same story. For a topic section (Business, Tech, "
-        "Entertainment, Celebrities, Science, Health or Climate & Weather) only choose stories that are mainly about that topic, and judge significance "
+        "Celebrities & Entertainment, Science, Health or Climate & Weather) only choose stories that are mainly about that topic, and judge significance "
         "within the topic. Use only the given text. "
         "Return the ids of your 3 picks, most significant first.")
     MONTH_SCHEMA = {"type": "object", "properties": {"picks": {"type": "array", "items": {"type": "string"}}},
