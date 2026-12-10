@@ -93,7 +93,7 @@ class AI:
             common.log(f"AI: rate limited ({exc}); skipping this batch")
             return None
         except anthropic.APIStatusError as exc:
-            common.log(f"AI: API error {exc.status_code}; skipping this batch")
+            common.log(f"AI: API error {exc.status_code} ({str(getattr(exc, 'message', exc))[:300]}); skipping this batch")
             if exc.status_code in (401, 403):
                 self.disabled_reason = f"API key rejected ({exc.status_code})"
             return None
