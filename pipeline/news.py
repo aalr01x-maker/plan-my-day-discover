@@ -638,6 +638,16 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
         "required": ["id", "event"], "additionalProperties": False}}},
         "required": ["picks"], "additionalProperties": False}
 
+    DUP_SYSTEM = (
+        "You check a ranked news list for repeated coverage. Go through the numbered items in order. An item is a "
+        "repeat when it is about the same underlying event or story as ANY earlier item in the list: a reaction to it, "
+        "an explainer, analysis or 'what role / who stands where / what it means' piece about it, a market response to "
+        "it, a preview or follow-up of it, or another report of it. Items about related but materially different, "
+        "independently noteworthy developments are NOT repeats. Use only the given text. Return the ids of the repeats "
+        "(never the first item about an event).")
+    DUP_SCHEMA = {"type": "object", "properties": {"same_event_as_earlier": {"type": "array", "items": {"type": "string"}}},
+                  "required": ["same_event_as_earlier"], "additionalProperties": False}
+
     def edit(region: str, picked: list, n: int, period: str, prefix: str) -> list:
         """The AI editor's n picks from the strongest candidates, most worth knowing first; unchanged without AI."""
         if len(picked) <= n or not (ai and ai.available):
@@ -671,6 +681,14 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
             chosen.append(int(pick["id"]))
         chosen = list(dict.fromkeys(chosen))[:n]
         picked = [picked[i] for i in chosen] + [x for i, x in enumerate(picked) if i not in chosen and i not in repeats]
+        # Second, narrower look (owner, 10 Dec 2026): the final list in order, checked only for items about an event
+        # an earlier item already covers (reactions, explainers, "who stands where", market moves, follow-up questions).
+        head = picked[:n + 8]
+        listing = "\n".join(f"id={i} :: {text(it)}" for i, it in enumerate(head))
+        res = ai.json_call(prefix.rstrip(":") + "-dup:" + common.fingerprint(region, listing), DUP_SYSTEM,
+                           f"Section: {TAB_NAMES[region]}\n{listing}", DUP_SCHEMA, max_tokens=600)
+        drop = {int(i) for i in (res or {}).get("same_event_as_earlier", []) if str(i).isdigit() and 0 < int(i) < len(head)}
+        picked = [x for i, x in enumerate(head) if i not in drop] + picked[n + 8:]
         return picked[:n]
 
     def month_top3(region: str) -> list[dict]:

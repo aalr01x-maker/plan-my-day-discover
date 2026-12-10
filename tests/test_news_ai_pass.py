@@ -17,7 +17,7 @@ class FakeAI:
         self.sent = 0
 
     def json_call(self, key, system, user, schema, max_tokens=4000):
-        if key.startswith(("news-month", "news-today", "news-week")):
+        if key.startswith(("news-month", "news-today", "news-week")):  # editors and repeat checks
             return None
         rows = []
         for line in user.splitlines():
