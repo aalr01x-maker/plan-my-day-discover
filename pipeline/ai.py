@@ -96,6 +96,8 @@ class AI:
             common.log(f"AI: API error {exc.status_code} ({str(getattr(exc, 'message', exc))[:300]}); skipping this batch")
             if exc.status_code in (401, 403):
                 self.disabled_reason = f"API key rejected ({exc.status_code})"
+            elif "credit balance" in str(exc).lower():   # 12-10: out of credit -> stop calling, say why
+                self.disabled_reason = "Anthropic credit balance too low (buy credits at platform.claude.com)"
             return None
         except anthropic.APIConnectionError as exc:
             common.log(f"AI: connection error ({exc}); skipping this batch")
