@@ -560,6 +560,8 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
             "published": common.iso(ev["first"]),
             "updated": common.iso(ev["latest"]),
             "significance": ai_row.get("significance"),
+            "interest": int(ai_row["interest"]) if str(ai_row.get("interest", "")).isdigit() else None,
+            "worth": int(ai_row["worth"]) if str(ai_row.get("worth", "")).isdigit() else None,
             "disputed": ai_row.get("disputed") or "",
             "score": _score(ev, now, window, tab),
             "why": _why(ev),
@@ -814,6 +816,13 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
             out[label] = [with_note({**card(ev, window, region), "older": bool(ev.get("_older")) and not common.within(ev["latest"], 24, now)},
                                     note_for(ev, region)) for ev in picked]
         out["month"] = month_top3(region)
+        # owner, 18 Dec 2026: every list reads from most interesting to least. The editor still decides WHICH stories
+        # make the list; the order is the AI's 1-10 remarkability (interest), then significance, then the score.
+        def interest_key(c):
+            i = c.get("interest") or round(10 * (c.get("score") or 0))
+            return (i, c.get("worth") or 0, c.get("score") or 0)
+        for k in ("today", "week", "month"):
+            out[k] = sorted(out[k], key=interest_key, reverse=True)
         regions[region] = {"name": TAB_NAMES[region], **out}
         # save this region's strongest stories of the week for future month rankings
         week_pool = sorted((ev for ev in events if in_tab(ev, region) and common.within(ev["latest"], 168, now)),

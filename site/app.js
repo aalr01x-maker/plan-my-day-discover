@@ -15,12 +15,14 @@ const RANKINGS = [["all_time", "Best of All Time"], ["recent", "Best Recent"], [
 const MUSIC_RANKINGS = [["all_time", "Most Viewed Ever"], ["trending", "Most Viewed New Releases"], ["recent", "Trending This Week"]];
 // Owner, 4 Nov 2026: Top 12 on every News tab.
 const NEWS_PERIODS = [["today", "Top 12 Daily"], ["week", "Top 12 Weekly"], ["month", "Top 12 Monthly"]];
-// Topic tabs on the first row (no label), then World and the regions on the second (owner, 3 Nov 2026).
+// World and the regions on the first row, topic tabs on the second (owner, 18 Dec 2026; was the other way round).
 const NEWS_TOPICS = ["business", "tech", "entertainment", "science", "health", "climate"];
 const NEWS_TOPIC_NOTES = { business: " about business, the economy, markets and companies", tech: " about technology, tech companies, AI and the internet",
   entertainment: " about film, TV, music, streaming, the arts and famous people's lives, relationships and careers", science: " about discoveries, research, space, physics, biology and breakthroughs",
   health: " about medicine, diseases, treatments, medical research and public health",
   climate: " about weather events, natural disasters, climate change, the environment and climate policy" };
+// Discover Innovations (owner, 18 Dec 2026): first topic tab, its own three lists, no daily list.
+const INNOV_PERIODS = [["week", "Top 20 This Week"], ["month", "Top 20 This Month"], ["year", "Top 20 This Year"]];
 const SPORT_VIEWS = [["highlights", "Top Highlights"], ["results", "Major Results & Events"], ["latest", "Latest (24h)"]];
 const MEDIA = [["tv", "TV Shows"], ["movie", "Movies"]];   // TV first (owner, 1 Nov)
 const STALE_HOURS = 30;
@@ -336,11 +338,27 @@ const linksBlock = (links) => (links && links.length
 async function news(parts, q) {
   const data = await load("news");
   const tabs = Object.entries(data.regions).map(([id, r]) => [id, r.name]);
+  const inv = data.innovations;
+  const topicRow = [...(inv ? [["innovations", inv.name]] : []), ...NEWS_TOPICS.filter((id) => data.regions[id]).map((id) => [id, data.regions[id].name])];
+  const placeRow = tabs.filter(([id]) => !NEWS_TOPICS.includes(id)).sort(([a], [b]) => (a === "world" ? -1 : b === "world" ? 1 : 0));
+  if (inv && parts[1] === "innovations") {
+    const ip = INNOV_PERIODS.some(([p]) => p === parts[2]) ? parts[2] : "week";
+    tabsRows($("tabs"), [placeRow, topicRow], "innovations", (id) => go(["news", id], null));
+    segGroups([{ label: "Period", items: INNOV_PERIODS, selected: ip, onPick: (id) => go(["news", "innovations", id], null) }]);
+    $("filters").innerHTML = "";
+    heading("news", [inv.name, label(INNOV_PERIODS, ip)]);
+    const b = (inv.built || {})[ip] || {};
+    note(`New inventions, discoveries, breakthroughs and launches in business, tech, science and health` +
+      (b.from ? ` from ${kuwait(b.from, false)} to ${kuwait(b.at, false)}` : "") +
+      `, ranked by significance (55%) and credibility (40%: AI check plus the source's reliability), then recency (5%). ` +
+      `Only real new developments: no negative news, scandals, politics, opinion or gossip. The same story from several sources is one item. ` +
+      `This Week is rebuilt every Monday, This Month on the 1st (last 30 days), This Year on the 1st (last 12 months).`);
+    paint(inv[ip] || [], innovCard, innovDetail, "This list is being built and appears after the next update.");
+    return ["news", "innovations", ip];
+  }
   const tab = data.regions[parts[1]] ? parts[1] : "world";
   const period = ["week", "month"].includes(parts[2]) ? parts[2] : "today";
-  const topicRow = NEWS_TOPICS.filter((id) => data.regions[id]).map((id) => [id, data.regions[id].name]);
-  const placeRow = tabs.filter(([id]) => !NEWS_TOPICS.includes(id)).sort(([a], [b]) => (a === "world" ? -1 : b === "world" ? 1 : 0));
-  tabsRows($("tabs"), [topicRow, placeRow], tab, (id) => go(["news", id, period], null));
+  tabsRows($("tabs"), [placeRow, topicRow], tab, (id) => go(id === "innovations" ? ["news", id] : ["news", id, period], null));
   const periods = NEWS_PERIODS;
   segGroups([{ label: "Period", items: periods, selected: period, onPick: (id) => go(["news", tab, id], null) }]);
   $("filters").innerHTML = "";
@@ -349,6 +367,7 @@ async function news(parts, q) {
     (NEWS_TOPIC_NOTES[tab] || (tab === "world" ? " from every region" : "")) +
     (period === "month" ? ", ranked by how many outlets covered it (30%), significance (30%), how many days it stayed in the news (20%), source reliability (15%) and recency (5%). " :
       `, ranked by outlets confirming it, significance, recency and source reliability. `) +
+    `Shown from most interesting to least (AI remarkability score, then significance). ` +
     `${num(data.article_count)} articles from ${data.outlets.length} outlets were compared today.`);
   paint(data.regions[tab][period], newsCard, newsDetail, "No major stories in this window yet.");
   return [`news`, tab, period];
@@ -371,6 +390,23 @@ function newsDetail(s) {
     ${videoBlock(s.video)}
     <h3>Why it ranks here</h3><p>${esc(s.why)} Score ${s.score}.</p>
     <h3>Sources</h3><ul>${s.sources.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}: ${esc(x.title)}</a> <span class="meta">${kuwait(x.published)}</span></li>`).join("")}</ul></div>`;
+}
+
+const tickerBadges = (t) => (t && t.length ? t.map((x) => `<span class="badge good">${esc(x)}</span>`).join("") : "");
+function innovCard(s) {
+  return `<article class="card" tabindex="0" data-item="${esc(s.id)}"><div class="thumb thumb-none" aria-hidden="true">${{ Business: "💼", Tech: "💡", Science: "🔬", Health: "🩺" }[s.field] || "💡"}</div>
+    <div class="body"><h3 class="title">${esc(s.summary)}</h3>
+    <div class="meta">${esc(s.field)} · ${kuwait(s.date, false)} · <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.source)}</a></div>
+    <div class="badges"><span class="badge">${esc(s.field)}</span>${tickerBadges(s.tickers)}</div></div></article>`;
+}
+function innovDetail(s) {
+  return `<div class="detail"><h2 id="sheetTitle">${esc(s.summary)}</h2>
+    <div class="meta">${esc(s.field)} · ${kuwait(s.date, false)}</div>
+    <p>${esc(s.headline)}</p>
+    ${s.tickers && s.tickers.length ? `<h3>Related S&amp;P 500 companies</h3><div class="badges">${tickerBadges(s.tickers)}</div>` : ""}
+    <h3>Why it ranks here</h3><p>Significance ${s.significance}/10, credibility ${s.credibility}/10. Score ${s.score}.</p>
+    <div class="meta">Summary written by AI from the source headline${s.source.includes("peer-reviewed") ? " and abstract" : ""} only.</div>
+    <h3>Sources</h3><ul>${(s.links || []).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></li>`).join("")}</ul></div>`;
 }
 
 /* ---------- Movies & TV ---------- */
@@ -859,6 +895,7 @@ async function search(parts, q) {
   const add = (label, route, item, title) => out.push({ label, route, item, title });
   const [n, m, g, mu, sp] = await Promise.allSettled(SECTIONS.map((s) => load(s.file)));
   if (n.value) for (const [rid, r] of Object.entries(n.value.regions)) for (const p of ["today", "week", "month"]) for (const s of r[p] || []) if (hit(s)) add(`🌍 ${r.name}`, ["news", rid, p], s.id, s.headline);
+  if (n.value && n.value.innovations) for (const [p] of INNOV_PERIODS) for (const s of n.value.innovations[p] || []) if (hit(s)) add(`💡 ${n.value.innovations.name}`, ["news", "innovations", p], s.id, s.summary);
   if (m.value) for (const [media, set] of [["movie", m.value.movies], ["tv", m.value.tv]]) for (const [gid, gg] of Object.entries(set)) for (const [rk] of RANKINGS) for (const x of gg[rk]) if (hit(x.title)) add(`🎬 ${gg.name}`, ["movies", media, gid, rk], x.id, x.title);
   if (g.value) for (const [gid, gg] of Object.entries(g.value.genres)) for (const [rk] of RANKINGS) for (const x of gg[rk].slice(0, 30)) if (hit(x.title)) add(`🎮 ${gg.name}`, ["gaming", gid, rk], x.id, x.title);
   if (mu.value) for (const [gid, gg] of Object.entries(mu.value.genres)) for (const [rk] of MUSIC_RANKINGS) for (const x of gg[rk]) if (hit(x.title + " " + x.artist)) add(`🎵 ${gg.name}`, ["music", gid, rk], x.id, `${x.artist} – ${x.title}`);

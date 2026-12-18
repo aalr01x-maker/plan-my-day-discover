@@ -11,7 +11,7 @@ import shutil
 import sys
 import traceback
 
-from . import common, games, movies, music, news, sports
+from . import common, games, innovations, movies, music, news, sports
 from .ai import AI
 from .youtube import YouTube
 
@@ -34,13 +34,25 @@ def _count(data: dict, section: str) -> int:
 MINIMUM = {"news": 30, "movies": 100, "games": 60, "music": 16, "sports": 40}  # music: YouTube lookups fill over the first days
 
 
+def _with_innovations(data: dict, ai) -> dict:
+    """Discover Innovations ships inside news.json (owner, 18 Dec 2026); it must never stop the news update."""
+    try:
+        data["innovations"] = innovations.build(ai)
+    except Exception as exc:
+        common.log(f"innovations failed: {exc}")
+        last = common.load_json(LAST / "news.json", {}).get("innovations")
+        if last:
+            data["innovations"] = last
+    return data
+
+
 def main(argv: list[str]) -> int:
     wanted = [s for s in argv if s in ORDER] or ORDER
     ai, yt = AI(), YouTube()
     meta = common.load_json(LAST / "meta.json", {"sections": {}})
     started = common.now_utc()
     builders = {
-        "news": lambda: news.build(ai, yt),
+        "news": lambda: _with_innovations(news.build(ai, yt), ai),
         "movies": movies.build,
         "games": lambda: games.build(yt),
         "music": lambda: music.build(yt),
