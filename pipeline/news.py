@@ -169,6 +169,22 @@ SECTION_SEARCHES = [   # Google News honours site paths for Reuters/BBC/Guardian
     "site:apnews.com", "site:apnews.com -Trump -Congress -Senate -election",
     "site:bbc.com/news", "site:theguardian.com/world", "site:theguardian.com/science",
     "site:theguardian.com/environment", "site:aljazeera.com/news",
+    # owner, 18 Dec 2026: one day of each added national outlet (Asia, Middle East, Europe)
+    "site:www3.nhk.or.jp/nhkworld",
+    "site:english.kyodonews.net",
+    "site:en.yna.co.kr",
+    "site:channelnewsasia.com",
+    "site:scmp.com",
+    "site:thenationalnews.com",
+    "site:arabnews.com",
+    "site:english.aawsat.com",
+    "site:timesofisrael.com",
+    "site:news.sky.com",
+    "site:euronews.com",
+    "site:rte.ie",
+    "site:lemonde.fr/en",
+    "site:politico.eu",
+    "site:dawn.com",
 ]
 # Reuters and AP through Google News search feeds (title links go via Google News).
 GNEWS = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q="
@@ -183,11 +199,43 @@ WIRES = {"reuters.com": "Reuters", "apnews.com": "AP", "bbc.com": "BBC News", "b
          "pagesix.com": "Page Six", "tmz.com": "TMZ", "usmagazine.com": "Us Weekly", "ew.com": "Entertainment Weekly",
          "eonline.com": "E! News", "etonline.com": "ET",
          "aljazeera.com": "Al Jazeera", "dw.com": "DW", "france24.com": "France 24", "abc.net.au": "ABC News (Australia)",
-         "rnz.co.nz": "RNZ"}
+         "rnz.co.nz": "RNZ",
+         # owner, 18 Dec 2026: major national outlets from Asia, the Middle East and Europe, same quality filter as the
+         # rest. NEVER add Indian outlets (owner rule).
+         "www3.nhk.or.jp": "NHK World",
+         "english.kyodonews.net": "Kyodo News",
+         "en.yna.co.kr": "Yonhap",
+         "channelnewsasia.com": "CNA",
+         "scmp.com": "South China Morning Post",
+         "thenationalnews.com": "The National",
+         "arabnews.com": "Arab News",
+         "english.aawsat.com": "Asharq Al-Awsat",
+         "timesofisrael.com": "The Times of Israel",
+         "news.sky.com": "Sky News",
+         "euronews.com": "Euronews",
+         "rte.ie": "RTÉ",
+         "lemonde.fr": "Le Monde",
+         "politico.eu": "Politico Europe",
+         "dawn.com": "Dawn"}
 TIER = {"Reuters": 1.0, "AP": 1.0, "BBC News": 0.95, "Al Jazeera": 0.85, "DW": 0.85, "France 24": 0.85, "CNBC": 0.85,
         "ABC News (Australia)": 0.9, "RNZ": 0.9, "The Guardian": 0.85, "Variety": 0.8, "The Hollywood Reporter": 0.8,
         "Deadline": 0.8, "Billboard": 0.8, "People": 0.75, "Entertainment Weekly": 0.75, "E! News": 0.7, "ET": 0.7,
-        "Us Weekly": 0.7, "Page Six": 0.65, "TMZ": 0.65}
+        "Us Weekly": 0.7, "Page Six": 0.65, "TMZ": 0.65,
+        "NHK World": 0.9,
+        "Kyodo News": 0.9,
+        "Yonhap": 0.9,
+        "CNA": 0.85,
+        "South China Morning Post": 0.8,
+        "The National": 0.8,
+        "Arab News": 0.75,
+        "Asharq Al-Awsat": 0.75,
+        "The Times of Israel": 0.8,
+        "Sky News": 0.85,
+        "Euronews": 0.8,
+        "RTÉ": 0.85,
+        "Le Monde": 0.85,
+        "Politico Europe": 0.8,
+        "Dawn": 0.8}
 
 # Official news channels for report videos (matched from their latest uploads).
 NEWS_CHANNELS = {
