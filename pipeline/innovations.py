@@ -76,7 +76,8 @@ SCHEMA = {"type": "object", "properties": {"items": {"type": "array", "items": {
     "id": {"type": "string"}, "keep": {"type": "boolean"}, "summary": {"type": "string"},
     "field": {"type": "string", "enum": FIELDS}, "significance": {"type": "integer"}, "credibility": {"type": "integer"},
     "tickers": {"type": "array", "items": {"type": "string"}}, "story": {"type": "string"}},
-    "required": ["id", "keep", "summary", "field", "significance", "credibility", "tickers", "story"]}}}, "required": ["items"]}
+    "required": ["id", "keep", "summary", "field", "significance", "credibility", "tickers", "story"],
+    "additionalProperties": False}}}, "required": ["items"], "additionalProperties": False}
 EDIT_SYSTEM = (
     "You are the editor of a Top 20 list of new innovations and discoveries. Candidates are listed best-first by score. "
     "Pick up to 20 DISTINCT developments, most significant and credible first. Several candidates about the same "
@@ -84,7 +85,8 @@ EDIT_SYSTEM = (
     "same development. Prefer a balanced mix of fields only when significance is similar."
 )
 EDIT_SCHEMA = {"type": "object", "properties": {"picks": {"type": "array", "items": {"type": "object", "properties": {
-    "id": {"type": "string"}, "same": {"type": "array", "items": {"type": "string"}}}, "required": ["id", "same"]}}}, "required": ["picks"]}
+    "id": {"type": "string"}, "same": {"type": "array", "items": {"type": "string"}}}, "required": ["id", "same"], "additionalProperties": False}}},
+    "required": ["picks"], "additionalProperties": False}
 
 
 def _source(url: str, href: str = "") -> tuple[str, float] | None:
