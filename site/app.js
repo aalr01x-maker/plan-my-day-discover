@@ -359,7 +359,7 @@ async function news(parts, q) {
   const tab = data.regions[parts[1]] ? parts[1] : "world";
   const period = ["week", "month"].includes(parts[2]) ? parts[2] : "today";
   tabsRows($("tabs"), [placeRow, topicRow], tab, (id) => go(id === "innovations" ? ["news", id] : ["news", id, period], null));
-  const periods = NEWS_PERIODS;
+  const periods = tab === "all" ? NEWS_PERIODS.map(([id, l]) => [id, l.replace("Top 12 ", "All ")]) : NEWS_PERIODS;   // All holds every region's 12
   segGroups([{ label: "Period", items: periods, selected: period, onPick: (id) => go(["news", tab, id], null) }]);
   $("filters").innerHTML = "";
   heading("news", [data.regions[tab].name, label(periods, period)]);
