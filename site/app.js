@@ -364,10 +364,10 @@ async function news(parts, q) {
   $("filters").innerHTML = "";
   heading("news", [data.regions[tab].name, label(periods, period)]);
   note(`${data.regions[tab].name} stories from the ${{ today: "last 24 hours", week: "last 7 days", month: "last 30 days" }[period]}` +
-    (NEWS_TOPIC_NOTES[tab] || (tab === "world" ? " from every region" : "")) +
+    (NEWS_TOPIC_NOTES[tab] || (tab === "world" ? " from every region" : tab === "all" ? " from all 7 regions in one list (the same story counted once), most important first" : "")) +
     (period === "month" ? ", ranked by how many outlets covered it (30%), significance (30%), how many days it stayed in the news (20%), source reliability (15%) and recency (5%). " :
       `, ranked by outlets confirming it, significance, recency and source reliability. `) +
-    `Shown from most interesting to least (AI remarkability score, then significance). ` +
+    (tab === "all" ? `Shown from most important to least (AI significance, then remarkability). ` : `Shown from most interesting to least (AI remarkability score, then significance). `) +
     `${num(data.article_count)} articles from ${data.outlets.length} outlets were compared today.`);
   paint(data.regions[tab][period], newsCard, newsDetail, "No major stories in this window yet.");
   return [`news`, tab, period];
@@ -894,7 +894,7 @@ async function search(parts, q) {
   const out = [];
   const add = (label, route, item, title) => out.push({ label, route, item, title });
   const [n, m, g, mu, sp] = await Promise.allSettled(SECTIONS.map((s) => load(s.file)));
-  if (n.value) for (const [rid, r] of Object.entries(n.value.regions)) for (const p of ["today", "week", "month"]) for (const s of r[p] || []) if (hit(s)) add(`🌍 ${r.name}`, ["news", rid, p], s.id, s.headline);
+  if (n.value) for (const [rid, r] of Object.entries(n.value.regions).filter(([id]) => id !== "all")) for (const p of ["today", "week", "month"]) for (const s of r[p] || []) if (hit(s)) add(`🌍 ${r.name}`, ["news", rid, p], s.id, s.headline);
   if (n.value && n.value.innovations) for (const [p] of INNOV_PERIODS) for (const s of n.value.innovations[p] || []) if (hit(s)) add(`💡 ${n.value.innovations.name}`, ["news", "innovations", p], s.id, s.summary);
   if (m.value) for (const [media, set] of [["movie", m.value.movies], ["tv", m.value.tv]]) for (const [gid, gg] of Object.entries(set)) for (const [rk] of RANKINGS) for (const x of gg[rk]) if (hit(x.title)) add(`🎬 ${gg.name}`, ["movies", media, gid, rk], x.id, x.title);
   if (g.value) for (const [gid, gg] of Object.entries(g.value.genres)) for (const [rk] of RANKINGS) for (const x of gg[rk].slice(0, 30)) if (hit(x.title)) add(`🎮 ${gg.name}`, ["gaming", gid, rk], x.id, x.title);

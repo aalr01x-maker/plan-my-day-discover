@@ -556,6 +556,27 @@ def _maybe_topic(ev: dict, topic: str) -> bool:
     return bool(words & TOPIC_WORDS[topic])
 
 
+# Owner, 19 Dec 2026: an "All" tab after Australia / Oceania combines the regions' lists. World is left out: its
+# editor picks from the same pool of regional stories, and nearly all its picks are already in a region's list.
+ALL_SOURCES = [r for r in geo.REGIONS if r != "world"]   # the 7 regions -> 7 x 12 = 84 stories per list
+
+
+def combine_all(regions: dict) -> dict:
+    """The 7 regions' Today / This Week / This Month lists in one: the same story counted once (same story id or the
+    same headline), then ordered most important first (AI significance, then remarkability, then the ranking score)."""
+    out = {"name": "All"}
+    for period in ("today", "week", "month"):
+        merged: list[dict] = []
+        for region in ALL_SOURCES:
+            for c in (regions.get(region) or {}).get(period) or []:
+                if any(c["id"] == m["id"] or common.similarity(c["headline"], m["headline"]) >= 0.45 for m in merged):
+                    continue
+                merged.append(c)
+        out[period] = sorted(merged, key=lambda c: (c.get("worth") or 0, c.get("interest") or 0, c.get("score") or 0),
+                             reverse=True)
+    return out
+
+
 def build(ai=None, yt: YouTube | None = None) -> dict:
     now = common.now_utc()
     items = [i for i in _collect() if common.within(i["published"], 30 * 24, now)]
@@ -887,5 +908,6 @@ def build(ai=None, yt: YouTube | None = None) -> dict:
         news_images.fill(regions)   # only cards without a picture
     except Exception as exc:  # pictures must never stop the news update
         common.log(f"news pictures failed: {exc}")
+    regions["all"] = combine_all(regions)   # last key = last chip, after Australia / Oceania (cards keep their pictures)
     return {"regions": regions, "article_count": len(items), "event_count": len(events),
             "outlets": sorted({i["source"] for i in items})}
