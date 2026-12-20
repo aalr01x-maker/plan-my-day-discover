@@ -212,11 +212,12 @@ const label = (pairs, id) => (pairs.find(([k]) => k === id) || [, ""])[1];
 function skeleton(n = 6) { $("content").innerHTML = Array.from({ length: n }, () => '<div class="skeleton"></div>').join(""); }
 function empty(text) { $("content").innerHTML = `<p class="empty">${esc(text)}</p>`; }
 
-// Every section updates together once a day, live by 12:00 noon Kuwait (09:00 UTC); the run starts
-// about 10:30 Kuwait (07:30 UTC). Shown under "Updated" (owner, 3 Nov 2026).
-function nextUpdateText(updatedAt) {
+// News updates once a day at 03:00 Kuwait (00:00 UTC), live by about 03:30; every other section is live
+// by 12:00 noon Kuwait (09:00 UTC), the run starts 11:05. Shown under "Updated" (owner, 3 Nov + 20 Dec 2026).
+function nextUpdateText(updatedAt, file) {
   const now = new Date();
-  const todayNoon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 9, 0));
+  const [h, m] = file === "news" ? [0, 30] : [9, 0];
+  const todayNoon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), h, m));
   const todayStart = new Date(todayNoon.getTime() - 90 * 60 * 1000);
   const doneToday = updatedAt && new Date(updatedAt) >= todayStart;
   if (now >= todayNoon && !doneToday) return "Next update: any minute now (today's is running late)";
@@ -231,7 +232,7 @@ async function showMeta(section) {
   const m = meta.sections?.[file];
   const u = $("updated");
   u.textContent = m?.updated_at ? `Updated ${kuwait(m.updated_at)} (${tzLabel()})` : "";
-  const nx = nextUpdateText(m?.updated_at);
+  const nx = nextUpdateText(m?.updated_at, file);
   if (nx) { u.appendChild(document.createElement("br")); u.appendChild(document.createTextNode(nx)); }
   locationBanner();
   const st = $("stale");
@@ -245,8 +246,8 @@ async function showMeta(section) {
 
 /* ---------- location banner: show every time in the viewer's local time ---------- */
 // Stays at the top until location is allowed. The coordinates themselves are never read or sent: once
-// allowed, the time zone the device sets from its location is used. The daily update itself is fixed
-// at 12:00 noon Kuwait (09:00 UTC), the best single time for Kuwait, Europe, East Asia and the US.
+// allowed, the time zone the device sets from its location is used. The daily updates are fixed:
+// news at 03:00 Kuwait (00:00 UTC), everything else at 12:00 noon Kuwait (09:00 UTC).
 let locating = false;
 function locate(prompt) {
   if (!navigator.geolocation || locating) return;
@@ -269,7 +270,7 @@ function bannerHtml(html) { const b = $("locBanner"); b.hidden = false; b.innerH
 function bannerAsk(blocked, extra = "") {
   bannerHtml(`<p><b>📍 Allow location to see every time on this site in your local time.</b></p>
     <p>Only your time zone is used; your exact location is never sent or stored anywhere.
-    The site updates every day at 12:00 noon Kuwait time (09:00 UTC).</p>
+    News updates every day at 3:00 AM Kuwait time (00:00 UTC), everything else at 12:00 noon Kuwait time (09:00 UTC).</p>
     ${blocked ? `<p class="warn-text">Location is blocked for this site. Allow it in your browser's site settings, then tap the button.</p>` : ""}
     ${extra ? `<p class="warn-text">${esc(extra)}</p>` : ""}
     <button id="locBtn" class="banner-btn">Allow location</button>`);

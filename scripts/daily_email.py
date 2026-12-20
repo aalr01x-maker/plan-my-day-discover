@@ -73,7 +73,7 @@ def main() -> None:
 
     print(f"✨ Your Discover picks for {now:%A %d %B} are ready")
     print()
-    print(f"Good afternoon! 👋 Today's lists are fresh: news, shows, games, music and sports, all updated at noon.")
+    print(f"Good afternoon! 👋 Today's lists are fresh: news from 3 AM, plus shows, games, music and sports updated at noon.")
     print()
     print("\n\n".join(lines) if lines else "Everything has been refreshed for today.")
     print()

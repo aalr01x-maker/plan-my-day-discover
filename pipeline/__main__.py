@@ -10,6 +10,7 @@ from __future__ import annotations
 import shutil
 import sys
 import traceback
+from datetime import datetime
 
 from . import common, games, innovations, movies, music, news, sports
 from .ai import AI
@@ -46,10 +47,28 @@ def _with_innovations(data: dict, ai) -> dict:
     return data
 
 
+NEWS_FRESH_HOURS = 12
+
+
+def news_is_fresh(meta: dict, now=None) -> bool:
+    """Owner, 20 Dec 2026: news updates at 03:00 Kuwait on its own, so the noon full run leaves it alone when
+    that run worked. If the early run failed or never came, the noon run rebuilds news as before."""
+    m = (meta.get("sections") or {}).get("news") or {}
+    try:
+        updated = datetime.fromisoformat(m["updated_at"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return bool(m.get("ok")) and common.within(updated, NEWS_FRESH_HOURS, now or common.now_utc())
+
+
 def main(argv: list[str]) -> int:
-    wanted = [s for s in argv if s in ORDER] or ORDER
-    ai, yt = AI(), YouTube()
     meta = common.load_json(LAST / "meta.json", {"sections": {}})
+    wanted = [s for s in argv if s in ORDER]
+    if not wanted:   # a full run: every section, except news when this morning's news run already updated it
+        wanted = [s for s in ORDER if not (s == "news" and news_is_fresh(meta))]
+        if "news" not in wanted:
+            common.log("news: already updated by the 03:00 Kuwait news run; skipped (run `python -m pipeline news` to force)")
+    ai, yt = AI(), YouTube()
     started = common.now_utc()
     builders = {
         "news": lambda: _with_innovations(news.build(ai, yt), ai),
@@ -91,7 +110,7 @@ def main(argv: list[str]) -> int:
     meta["run"] = {"started": common.iso(started), "finished": common.iso(common.now_utc()),
                    "ai": ai.status(), "youtube_units": yt.units, "failures": failures}
     meta["order"] = ORDER
-    meta["schedule"] = {"tz": "Asia/Kuwait", "hour": 12}   # fixed daily update time, shown on the site
+    meta["schedule"] = {"tz": "Asia/Kuwait", "hour": 12, "news_hour": 3}   # fixed daily update times
     common.save_json(LAST / "meta.json", meta)
 
     # publish: copy every last-valid dataset into site/data (each file replaced atomically)

@@ -1,14 +1,22 @@
 name: Daily refresh
 
+# Owner, 20 Dec 2026: News updates at 03:00 Kuwait (00:00 UTC): the US day (AP, CNBC) is done, ABC Australia and
+# RNZ are at midday, so it's fresh before early morning in Kuwait. Everything else stays at 12:00 noon Kuwait:
+# music and sports need YouTube's daily quota, which resets at 11:00 Kuwait, and the night's games to finish.
+# cron-job.org triggers both (news: sections=news, source=cron-job.org at 03:00 Asia/Kuwait; full: 11:05).
+# GitHub's schedule below is only the backup and can start many hours late.
 on:
   schedule:
-    - cron: "15 8 * * *"       # starts 08:15 UTC = 11:15 Kuwait so it's live by about 12:00 noon Kuwait (runs take
-                               # 20-40 min; GitHub may start a few minutes late). After US night games and European
-                               # evening matches finish and after YouTube's daily quota reset (07:00/08:00 UTC)
+    - cron: "7 0 * * *"        # news backup (03:07 Kuwait)
+    - cron: "15 8 * * *"       # full backup (11:15 Kuwait)
   workflow_dispatch:
     inputs:
       sections:
-        description: "Sections to refresh (blank = all): news movies games music sports"
+        description: "Sections to refresh (blank = all; news is skipped when the 03:00 run already updated it): news movies games music sports"
+        required: false
+        default: ""
+      source:
+        description: "Who started it (cron-job.org = the nightly news run, no email or push)"
         required: false
         default: ""
 
@@ -21,31 +29,59 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # GitHub's schedule is only the backup for the cron-job.org trigger and can start hours late: when
-  # today's update already ran or is running, the backup does nothing (owner, 5 Nov 2026).
+  # Decides what this run does. A late GitHub backup does nothing when today's run already happened
+  # (read from the live meta.json on the state branch), so it never repeats a full run after midnight UTC.
   gate:
-    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    permissions:
-      actions: read
     outputs:
       run: ${{ steps.check.outputs.run }}
+      sections: ${{ steps.check.outputs.sections }}
+      quiet: ${{ steps.check.outputs.quiet }}
     steps:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+          SECTIONS_IN: ${{ github.event.inputs.sections }}
+          SOURCE: ${{ github.event.inputs.source }}
         run: |
-          since="$(date -u +%F)T07:00:00Z"
-          n=$(gh api -X GET "repos/$GH_REPO/actions/workflows/refresh.yml/runs" -f created=">=$since" -f event=workflow_dispatch \
-            --jq '[.workflow_runs[] | select(.status != "completed" or .conclusion == "success")] | length' || echo 0)
-          echo "today's manual or cron-job.org runs: $n"
-          if [ "$n" = "0" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+          gh api "repos/$GH_REPO/contents/last/meta.json?ref=state" -H "Accept: application/vnd.github.raw" > meta.json 2>/dev/null || echo '{}' > meta.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          from datetime import datetime, timedelta, timezone
+          now = datetime.now(timezone.utc)
+          midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+          try:
+              secs = json.load(open("meta.json")).get("sections") or {}
+          except Exception:
+              secs = {}
+          def attempted_since(section, since):
+              try:
+                  return datetime.fromisoformat(secs[section]["last_attempt"]) >= since
+              except Exception:
+                  return False
+          event, cron = os.environ["EVENT"], os.environ.get("CRON", "")
+          sections, quiet, run = os.environ.get("SECTIONS_IN", "").strip(), "false", True
+          if event == "schedule" and cron.startswith("7 0"):        # news backup
+              sections, quiet = "news", "true"
+              run = not attempted_since("news", midnight - timedelta(hours=1))
+          elif event == "schedule":                                # full backup: only once today's 11:05 slot has passed
+              sections = ""
+              run = now.hour >= 7 and not attempted_since("movies", midnight + timedelta(hours=7))
+          elif os.environ.get("SOURCE") == "cron-job.org" and sections == "news":
+              quiet = "true"
+          print(f"run={'true' if run else 'false'}")
+          print(f"sections={sections}")
+          print(f"quiet={quiet}")
+          PY
+          cat "$GITHUB_OUTPUT"
 
   refresh:
     needs: gate
-    if: ${{ always() && (github.event_name != 'schedule' || needs.gate.outputs.run == 'true') }}
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -78,7 +114,8 @@ jobs:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           RAWG_API_KEY: ${{ secrets.RAWG_API_KEY }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-        run: python -m pipeline ${{ github.event.inputs.sections }}
+          SECTIONS: ${{ needs.gate.outputs.sections }}
+        run: python -m pipeline $SECTIONS
 
       - name: Save state branch
         if: always()
@@ -128,10 +165,10 @@ jobs:
       # Owner, 9 Nov 2026: a manual update of one section (e.g. music) also emails when it's done --
       # a short bot issue (GitHub emails new issues to the repo owner), closed straight away.
       - name: Email the owner (manual section update done)
-        if: always() && github.event_name == 'workflow_dispatch' && github.event.inputs.sections != '' && github.event.inputs.sections != 'sports'
+        if: always() && needs.gate.outputs.quiet != 'true' && needs.gate.outputs.sections != '' && needs.gate.outputs.sections != 'sports'
         env:
           GH_TOKEN: ${{ github.token }}
-          SECTIONS: ${{ github.event.inputs.sections }}
+          SECTIONS: ${{ needs.gate.outputs.sections }}
           OUTCOME: ${{ job.status }}
         run: |
           python - <<'PY' > note.md
@@ -167,7 +204,7 @@ jobs:
       # Owner, 2 Nov 2026: an email after each daily update. A short issue from the bot (GitHub emails
       # new issues to the repo owner), closed straight away so the repo stays tidy.
       - name: Email the owner (daily update done)
-        if: always() && (github.event_name == 'schedule' || github.event.inputs.sections == '')
+        if: always() && needs.gate.outputs.sections == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -195,10 +232,10 @@ jobs:
       # Owner, 14 Nov 2026: a phone push (ntfy) when any update ends, sent by GitHub itself so it
       # arrives even when the owner's Mac is asleep. The topic is a secret (the repo is public).
       - name: Push to the owner's phone (ntfy)
-        if: always() && github.event.inputs.sections != 'sports'
+        if: always() && needs.gate.outputs.quiet != 'true' && needs.gate.outputs.sections != 'sports'
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          SECTIONS: ${{ github.event.inputs.sections }}
+          SECTIONS: ${{ needs.gate.outputs.sections }}
           OUTCOME: ${{ job.status }}
         run: |
           [ -n "$NTFY_TOPIC" ] || { echo "NTFY_TOPIC secret not set"; exit 0; }
