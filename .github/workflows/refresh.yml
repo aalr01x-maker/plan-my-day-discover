@@ -1,18 +1,18 @@
 name: Daily refresh
 
-# Owner, 20 Dec 2026: News updates at 03:00 Kuwait (00:00 UTC): the US day (AP, CNBC) is done, ABC Australia and
-# RNZ are at midday, so it's fresh before early morning in Kuwait. Everything else stays at 12:00 noon Kuwait:
+# Owner, 20 Dec 2026: News updates at 06:00 Kuwait (03:00 UTC), ready for the morning in Kuwait: the US day
+# (AP, CNBC) is done and ABC Australia and RNZ have their day's stories up. Everything else stays at 12:00 noon Kuwait:
 # music and sports need YouTube's daily quota, which resets at 11:00 Kuwait, and the night's games to finish.
-# cron-job.org triggers both (news: sections=news, source=cron-job.org at 03:00 Asia/Kuwait; full: 11:05).
+# cron-job.org triggers both (news: sections=news, source=cron-job.org at 06:00 Asia/Kuwait; full: 11:05).
 # GitHub's schedule below is only the backup and can start many hours late.
 on:
   schedule:
-    - cron: "7 0 * * *"        # news backup (03:07 Kuwait)
+    - cron: "7 3 * * *"        # news backup (06:07 Kuwait)
     - cron: "15 8 * * *"       # full backup (11:15 Kuwait)
   workflow_dispatch:
     inputs:
       sections:
-        description: "Sections to refresh (blank = all; news is skipped when the 03:00 run already updated it): news movies games music sports"
+        description: "Sections to refresh (blank = all; news is skipped when the 06:00 run already updated it): news movies games music sports"
         required: false
         default: ""
       source:
@@ -65,9 +65,9 @@ jobs:
                   return False
           event, cron = os.environ["EVENT"], os.environ.get("CRON", "")
           sections, quiet, run = os.environ.get("SECTIONS_IN", "").strip(), "false", True
-          if event == "schedule" and cron.startswith("7 0"):        # news backup
+          if event == "schedule" and cron.startswith("7 3"):        # news backup: only once today's 06:00 slot has passed
               sections, quiet = "news", "true"
-              run = not attempted_since("news", midnight - timedelta(hours=1))
+              run = now.hour >= 2 and not attempted_since("news", midnight + timedelta(hours=2))
           elif event == "schedule":                                # full backup: only once today's 11:05 slot has passed
               sections = ""
               run = now.hour >= 7 and not attempted_since("movies", midnight + timedelta(hours=7))

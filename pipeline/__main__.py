@@ -51,7 +51,7 @@ NEWS_FRESH_HOURS = 12
 
 
 def news_is_fresh(meta: dict, now=None) -> bool:
-    """Owner, 20 Dec 2026: news updates at 03:00 Kuwait on its own, so the noon full run leaves it alone when
+    """Owner, 20 Dec 2026: news updates at 06:00 Kuwait on its own, so the noon full run leaves it alone when
     that run worked. If the early run failed or never came, the noon run rebuilds news as before."""
     m = (meta.get("sections") or {}).get("news") or {}
     try:
@@ -67,7 +67,7 @@ def main(argv: list[str]) -> int:
     if not wanted:   # a full run: every section, except news when this morning's news run already updated it
         wanted = [s for s in ORDER if not (s == "news" and news_is_fresh(meta))]
         if "news" not in wanted:
-            common.log("news: already updated by the 03:00 Kuwait news run; skipped (run `python -m pipeline news` to force)")
+            common.log("news: already updated by the 06:00 Kuwait news run; skipped (run `python -m pipeline news` to force)")
     ai, yt = AI(), YouTube()
     started = common.now_utc()
     builders = {
