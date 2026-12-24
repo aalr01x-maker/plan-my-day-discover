@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -44,17 +45,69 @@ SCHEMA = {"type": "object", "properties": {"interestingTweetsOrStories": {"type"
     "required": ["interestingTweetsOrStories"], "additionalProperties": False}
 
 
+SKIP = re.compile(r"\b(porn|nsfw|onlyfans|xxx|bet365|betting|casino|sportsbook|promo code|coupon|sponsored)\b", re.I)
+
+
+def plain(raw: str) -> dict:
+    """No AI (no credit, or the monthly cap is reached): each source's own top headlines, word for word, taking turns between sources."""
+    lists: dict[str, list] = {}
+    by_link = {}
+    for s in _stories(raw):
+        by_link.setdefault(s["link"], s["headline"])
+    for link, text in by_link.items():
+        letters = [c for c in text if c.isalpha()]
+        if SKIP.search(text) or not letters or sum(c.isascii() for c in letters) < 0.9 * len(letters):
+            continue
+        lists.setdefault(_kind(text), []).append({"description": text if len(text) <= 220 else text[:217].rsplit(" ", 1)[0] + "...", "story_or_tweet_link": link})
+    out = []
+    for i in range(4):
+        out += [rows[i] for rows in lists.values() if i < len(rows)]
+    return {"interestingTweetsOrStories": out}
+
+
+def _kind(text: str) -> str:
+    """The attention number in the headline tells which list it came from."""
+    for word in ("is being searched", "on Mastodon today", "on Bluesky", "on Hacker News", "new on GitHub"):
+        if word in text:
+            return word
+    return "other"
+
+
+def _stories(raw: str) -> list[dict]:
+    """TrendFinder hands over one JSON text holding the stories of every source."""
+    found = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            if x.get("headline") and x.get("link"):
+                found.append({"headline": str(x["headline"]), "link": str(x["link"])})
+            else:
+                for v in x.values():
+                    walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+        elif isinstance(x, str) and x[:1] in "[{":
+            try:
+                walk(json.loads(x))
+            except ValueError:
+                pass
+
+    walk(raw)
+    return found
+
+
 def build(ai) -> dict:
-    if not ai.available:
-        raise RuntimeError("AI not available")
+    how = {"ai": True}
 
     def ask(messages):
         system = "\n".join(m["content"] for m in messages if m["role"] == "system")
         user = "\n".join(m["content"] for m in messages if m["role"] != "system")
         key = "trends:" + hashlib.sha256((system + user).encode()).hexdigest()[:24]
-        data = ai.json_call(key, system, user, SCHEMA, 3000)
+        data = ai.json_call(key, system, user, SCHEMA, 3000) if ai.available else None
         if not data:
-            raise RuntimeError("no AI answer")
+            how["ai"] = False
+            data = plain(messages[-1]["content"])
         return json.dumps(data)
 
     week = f"{common.now_utc() - timedelta(days=7):%Y-%m-%d}"
@@ -67,5 +120,5 @@ def build(ai) -> dict:
             items.append({"text": x["text"], "link": x["link"], "source": name})
     if len(items) < 4:
         raise RuntimeError(f"only {len(items)} trends")
-    common.log(f"trends: {len(items)} from {d['scraped']} items; " + ", ".join(f"{s['source'].split('/')[2]} {s.get('error') or s['found']}" for s in d["sources"]))
-    return {"name": "Trending online now", "at": d["at"], "items": items}
+    common.log(f"trends{'' if how['ai'] else ' without AI'}: {len(items)} from {d['scraped']} items; " + ", ".join(f"{s['source'].split('/')[2]} {s.get('error') or s['found']}" for s in d["sources"]))
+    return {"name": "Trending online now", "at": d["at"], "ai": how["ai"], "items": items}

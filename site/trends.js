@@ -16,7 +16,7 @@
       a.href = x.link; a.target = "_blank"; a.rel = "noopener noreferrer";
       li.append(a, el("span", "", x.source)); list.append(li);
     }
-    box.append(list, el("p", "", `What people are searching, sharing and discussing. Checked ${new Date(t.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Found by TrendFinder; AI only shortens the text.`));
+    box.append(list, el("p", "", `What people are searching, sharing and discussing. Checked ${new Date(t.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Found by TrendFinder; ${t.ai === false ? "headlines are shown as published" : "AI only shortens the text"}.`));
     box.open = remember(); box.addEventListener("toggle", () => remember(box.open));
     ready = true; show();
   }).catch(() => {});
