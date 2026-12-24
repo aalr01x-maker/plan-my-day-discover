@@ -217,3 +217,14 @@ table.mini td, table.mini th { border-bottom: 1px solid var(--line); padding: 5p
 @media (min-width: 606px) { body[data-section="sports"] .grid { --cols: 2; } }
 @media (min-width: 900px) { body[data-section="sports"] .grid { --cols: 3; } }
 @media (min-width: 1194px) { body[data-section="sports"] .grid { --cols: 4; } }
+
+/* Trending online now (24 Dec 2026) */
+.trends { max-width: 1280px; margin: 12px 16px 0; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 14px; }
+@media (min-width: 1312px) { .trends { margin-left: auto; margin-right: auto; } }
+.trends summary { padding: 11px 0; cursor: pointer; font-weight: 600; }
+.trends ol { margin: 0; padding: 0 0 0 24px; }
+.trends li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.trends li a { color: var(--text); text-decoration: none; }
+.trends li a:hover { text-decoration: underline; }
+.trends li span { margin-left: 8px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.trends p { margin: 8px 0 12px; color: var(--muted); font-size: 12px; }

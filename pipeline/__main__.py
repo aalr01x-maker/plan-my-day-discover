@@ -12,7 +12,7 @@ import sys
 import traceback
 from datetime import datetime
 
-from . import common, games, innovations, movies, music, news, sports
+from . import common, games, innovations, movies, music, news, sports, trends
 from .ai import AI
 from .youtube import YouTube
 
@@ -47,6 +47,18 @@ def _with_innovations(data: dict, ai) -> dict:
     return data
 
 
+def _with_trends(data: dict, ai) -> dict:
+    """Trending online now ships inside news.json too (24 Dec 2026); it must never stop the news update."""
+    try:
+        data["trends"] = trends.build(ai)
+    except Exception as exc:
+        common.log(f"trends failed: {exc}")
+        last = common.load_json(LAST / "news.json", {}).get("trends")
+        if last:
+            data["trends"] = last   # shown with its own time
+    return data
+
+
 NEWS_FRESH_HOURS = 12
 
 
@@ -71,7 +83,7 @@ def main(argv: list[str]) -> int:
     ai, yt = AI(), YouTube()
     started = common.now_utc()
     builders = {
-        "news": lambda: _with_innovations(news.build(ai, yt), ai),
+        "news": lambda: _with_trends(_with_innovations(news.build(ai, yt), ai), ai),
         "movies": movies.build,
         "games": lambda: games.build(yt),
         "music": lambda: music.build(yt),

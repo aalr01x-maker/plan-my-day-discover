@@ -107,6 +107,11 @@ jobs:
       - name: Unit tests
         run: python -m unittest discover -s tests -v
 
+      # "Trending online now" (part of the news update). Never stops the run: without it the last list stays.
+      - name: TrendFinder packages
+        continue-on-error: true
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix trendfinder
+
       - name: Build datasets
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

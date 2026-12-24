@@ -1,0 +1,3 @@
+Original: https://github.com/ericciarla/trendFinder (MIT, see LICENSE), commit b8098da. Its four steps (sources, scrape, draft, send)
+are unchanged; small patches let the topic, source list, model and Firecrawl address be set from outside. dist/ is built from src/ with tsc.
+It runs inside the news update only (pipeline/trends.py), through a private address on the same machine: no Firecrawl, OpenAI or Slack account.
