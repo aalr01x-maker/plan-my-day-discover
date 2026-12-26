@@ -1,0 +1,65 @@
+{
+ "sections": {
+  "news": {
+   "last_attempt": "2026-12-26T08:05:50+00:00",
+   "updated_at": "2026-12-26T08:10:54+00:00",
+   "ok": true,
+   "error": null,
+   "items": 754
+  },
+  "sports": {
+   "last_attempt": "2026-12-26T08:14:47+00:00",
+   "updated_at": "2026-12-26T08:16:48+00:00",
+   "ok": true,
+   "error": null,
+   "items": 179
+  },
+  "music": {
+   "last_attempt": "2026-12-26T08:16:50+00:00",
+   "updated_at": "2026-12-26T08:47:39+00:00",
+   "ok": true,
+   "error": null,
+   "items": 602
+  },
+  "games": {
+   "last_attempt": "2026-12-26T08:11:39+00:00",
+   "updated_at": "2026-12-26T08:14:47+00:00",
+   "ok": true,
+   "error": null,
+   "items": 720
+  },
+  "movies": {
+   "last_attempt": "2026-12-26T08:10:56+00:00",
+   "updated_at": "2026-12-26T08:11:39+00:00",
+   "ok": true,
+   "error": null,
+   "items": 1794
+  }
+ },
+ "run": {
+  "started": "2026-12-26T08:05:48+00:00",
+  "finished": "2026-12-26T08:47:40+00:00",
+  "ai": {
+   "model": "claude-haiku-5-5",
+   "month": "2026-12",
+   "spent_usd": 4.3937,
+   "cap_usd": 15.0,
+   "active": false,
+   "note": "Anthropic credit balance too low (buy credits at platform.claude.com)"
+  },
+  "youtube_units": 9448,
+  "failures": 0
+ },
+ "order": [
+  "news",
+  "movies",
+  "games",
+  "sports",
+  "music"
+ ],
+ "schedule": {
+  "tz": "Asia/Kuwait",
+  "hour": 12,
+  "news_hour": 3
+ }
+}
