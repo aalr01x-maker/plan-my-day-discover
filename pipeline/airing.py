@@ -31,8 +31,13 @@ def parse_list(wikitext: str, year: int) -> list[dict]:
     out = []
     start = wikitext.find("== January")
     for row in wikitext[max(start, 0):].split("\n|-"):
-        if (m := re.search(r'aria-label="(\w+)"', row)) and m.group(1) in MONTHS:
-            month, day = m.group(1), None
+        if (m := re.search(r'(?m)^!.*?aria-label="([^"]+)".*$', row)):
+            # The sort value is the calendar month, even when the label has a typo.
+            sort_month = re.search(r'data-sort-value="(\d{1,2})"', m.group(0))
+            month = int(sort_month.group(1)) if sort_month else MONTHS.get(m.group(1))
+            day = None
+            if month not in range(1, 13):
+                month = None
         if (d := re.search(r"'''(\d{1,2})'''", row)):
             day = int(d.group(1))
         if not month or not day:
@@ -42,7 +47,7 @@ def parse_list(wikitext: str, year: int) -> list[dict]:
                 continue
             if (hit := TITLE.search(line)):
                 try:
-                    when = date(year, MONTHS[month], day)
+                    when = date(year, month, day)
                 except ValueError:
                     break
                 page = hit.group(1).strip() if hit.group(1) else None

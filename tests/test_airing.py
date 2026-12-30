@@ -82,3 +82,24 @@ def test_card_uses_imdb_rating_and_shows_unrated_or_unmatched_films():
     assert card["links"][0]["url"].endswith("/tt9/") and card["links"][1]["url"].endswith("Paper_Tiger_(2026_film)")
     bare = movies._airing_card(FakeTMDB(), {}, {}, {"date": "2026-11-13", "title": "God with Us", "page": None, "imdb": None})
     assert bare["rating"]["value"] is None and bare["poster"] is None and bare["links"][0]["url"].endswith("List_of_American_films_of_2026")
+
+
+def test_month_sort_value_handles_misspelled_december_and_year_boundary(monkeypatch):
+    december = TABLE.replace('! rowspan="1"|<span aria-label="December">',
+                             '! rowspan="1" data-sort-value="12"|<span aria-label="Decmber">')
+    december = december.replace("| '''1'''", "| '''25'''")
+    january = """== January–March ==
+{| class="wikitable sortable"
+|-
+! data-sort-value="1"|<span aria-label="January">J<br>A<br>N</span>
+| '''1'''
+| ''[[Next Year Film]]''
+|}
+"""
+    def fake(url, params=None, **kw):
+        if url == airing.WIKIPEDIA:
+            return {"parse": {"wikitext": december if params["page"].endswith("2026") else january}}
+        return {"entities": {}}
+    monkeypatch.setattr(common, "get", fake)
+    assert [(r["date"], r["title"]) for r in airing.this_week(date(2026, 12, 30))] == [
+        ("2026-12-25", "Later"), ("2027-01-01", "Next Year Film")]
