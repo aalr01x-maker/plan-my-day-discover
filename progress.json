@@ -1,0 +1,26 @@
+{
+ "run": "53269905263",
+ "sections": {
+  "run": {
+   "done": 3,
+   "total": 4,
+   "note": "starting music",
+   "at": "2027-01-02T08:09:56+00:00",
+   "elapsed_min": 3.9
+  },
+  "games": {
+   "done": 12,
+   "total": 12,
+   "note": "horror",
+   "at": "2027-01-02T08:07:22+00:00",
+   "elapsed_min": 1.4
+  },
+  "music": {
+   "done": 23,
+   "total": 23,
+   "note": "conscious-rap",
+   "at": "2027-01-02T08:48:54+00:00",
+   "elapsed_min": 42.9
+  }
+ }
+}
