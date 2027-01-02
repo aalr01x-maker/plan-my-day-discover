@@ -803,7 +803,20 @@ def _mb_first_release(artist: str, title: str, cache: dict, budget: list[int]) -
         data = common.get(MB, params={"query": q, "fmt": "json", "limit": 50}, tries=2)
     except common.FetchError as exc:
         common.log(f"music: musicbrainz date {main} - {name}: {exc}")
+        # A provider-wide outage must not stall every genre's refresh. The shared
+        # date budget carries the consecutive transient-failure count for this run.
+        if len(budget) == 1:
+            budget.append(0)
+        if re.match(r"HTTP (?:429|5\d\d)\b", str(exc)):
+            budget[1] += 1
+            if budget[1] >= 3:
+                budget[0] = 0
+                common.log("music: MusicBrainz unavailable after three consecutive failed lookups; using cached or existing alternate dates for the rest of this run")
+        else:
+            budget[1] = 0
         return hit.get("d") if hit else None
+    if len(budget) > 1:
+        budget[1] = 0
     want_t, want_a = common.norm(name).strip(), common.norm(main).replace(" ", "")
     dates = []
     for r in data.get("recordings") or []:
